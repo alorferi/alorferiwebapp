@@ -3,6 +3,7 @@ import App from './App.vue';
 import router from './router';
 import {pinia,stores,storeActions} from './store';
 import api from './api';
+import { trackSocialWebUsage } from './usage';
 import {apiBaseUrl} from './config/runtime';
 import i18n from './i18n';
 import mixin from './mixin';
@@ -25,3 +26,4 @@ if(import.meta.env.MODE==='browser-test'){
     installBrowserHarness(app,{router,pinia,stores,i18n});
 }
 app.mount('#app-root');
+if (import.meta.env.MODE !== 'browser-test') trackSocialWebUsage(stores.auth, router);
