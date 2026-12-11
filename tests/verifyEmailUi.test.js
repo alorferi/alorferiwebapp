@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import VerifyEmail from '@/views/auth/VerifyEmail.vue';
+
+afterEach(() => { vi.useRealTimers(); });
+function screen() {
+    const user = { id: 'reader', email: null, requires_email_verification: true };
+    const stores = { user: { activeUser: user, fetchMe: vi.fn().mockResolvedValue(), setActiveUser: vi.fn() }, auth: { logout: vi.fn().mockResolvedValue() } };
+    const axios = { post: vi.fn() };
+    const router = { replace: vi.fn().mockResolvedValue() };
+    const wrapper = mount(VerifyEmail, { global: { stubs: { RouterLink: true }, mocks: { $stores: stores, $axios: axios, $router: router, $route: { query: { from: '/libraries/one' } }, $i18n: { locale: 'bn' }, $apiServerBaseUrl: 'https://api.example.test' } } });
+    return { wrapper, stores, axios, router };
+}
+describe('email verification screen', () => {
+    it('sends a code, prevents early resends and completes the original navigation', async () => {
+        const { wrapper, axios, stores, router } = screen();
+        await flushPromises();
+        axios.post.mockResolvedValueOnce({ data: { data: { email: 'reader@example.test', challenge_id: 'challenge', resend_after_in_seconds: 60, otc_expired_after_in_seconds: 300 } } });
+        await wrapper.get('input[type=email]').setValue('reader@example.test');
+        await wrapper.get('form').trigger('submit'); await flushPromises();
+        expect(axios.post.mock.calls[0][1]).toEqual({ email: 'reader@example.test' });
+        expect(wrapper.findAll('button').find(button => button.text().includes('(60s)')).attributes('disabled')).toBeDefined();
+        await wrapper.get('input[inputmode=numeric]').setValue('123456');
+        axios.post.mockResolvedValueOnce({ data: { data: { attributes: { email: 'reader@example.test', requires_email_verification: false } } } });
+        await wrapper.get('form').trigger('submit'); await flushPromises();
+        expect(axios.post.mock.calls[1][1]).toEqual({ challenge_id: 'challenge', code: '123456' });
+        expect(stores.user.setActiveUser).toHaveBeenCalledWith({ email: 'reader@example.test', requires_email_verification: false });
+        expect(router.replace).toHaveBeenCalledWith('/libraries/one');
+        wrapper.unmount();
+    });
+    it('keeps the screen usable after a delivery error and supports logout', async () => {
+        const { wrapper, axios, stores, router } = screen();
+        await flushPromises();
+        axios.post.mockRejectedValueOnce({ response: { status: 422, data: { errors: { email: ['ইমেইলটি ব্যবহার হচ্ছে।'] } } } });
+        await wrapper.get('input[type=email]').setValue('reader@example.test');
+        await wrapper.get('form').trigger('submit'); await flushPromises();
+        expect(wrapper.get('[role=alert]').text()).toContain('ইমেইলটি ব্যবহার হচ্ছে।');
+        expect(wrapper.get('input[type=email]').attributes('disabled')).toBeUndefined();
+        await wrapper.findAll('button').find(button => button.text() === 'লগআউট').trigger('click'); await flushPromises();
+        expect(stores.auth.logout).toHaveBeenCalledOnce();
+        expect(router.replace).toHaveBeenCalledWith({ name: 'login' });
+        wrapper.unmount();
+    });
+});

@@ -1,0 +1,92 @@
+<template>
+    <section class="ui-card p-5 sm:p-8 max-w-lg mx-auto" :aria-busy="busy ? 'true' : 'false'">
+        <h1 class="text-2xl font-bold">{{ copy.title }}</h1>
+        <p class="my-4">{{ copy.description }}</p>
+        <p v-if="statusError && message" class="text-danger my-4" role="alert">{{ message }}</p>
+        <button v-if="statusError" type="button" class="ui-button ui-button-primary" :disabled="busy" @click="loadStatus()">{{ copy.retry }}</button>
+        <form v-else @submit.prevent="challenge ? verify() : send()">
+            <label class="block my-4">{{ copy.email }}<input v-model="email" class="ui-field block w-full" type="email" autocomplete="email" maxlength="100" required :disabled="busy || Boolean(challenge)" /></label>
+            <template v-if="challenge">
+                <p>{{ challenge.email }}</p>
+                <label class="block my-4">{{ copy.code }}<input :value="code" class="ui-field block w-full" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required :disabled="busy" @input="code = $event.target.value.replace(/\D/g, '').slice(0, 6)" /></label>
+                <p v-if="now >= expiresAt" role="status">{{ copy.expired }}</p>
+            </template>
+            <p v-if="message" class="text-danger my-4" role="alert">{{ message }}</p>
+            <button class="ui-button ui-button-primary" :disabled="busy || (!challenge && remaining > 0) || Boolean(challenge && now >= expiresAt)">{{ busy ? copy.wait : challenge ? copy.verify : copy.send }}</button>
+        </form>
+        <p v-if="!challenge && remaining > 0" role="status">{{ copy.resend }} ({{ remaining }}s)</p>
+        <div v-if="challenge" class="flex flex-wrap gap-4 my-4">
+            <button type="button" class="ui-button ui-button-light" :disabled="busy || remaining > 0" @click="send()">{{ remaining ? `${copy.resend} (${remaining}s)` : copy.resend }}</button>
+            <button type="button" class="ui-button ui-button-light" :disabled="busy" @click="edit()">{{ copy.edit }}</button>
+        </div>
+        <div class="flex flex-wrap gap-4 mt-6">
+            <router-link v-if="verified && !challenge" :to="destination" class="ui-button ui-button-light">{{ copy.continue }}</router-link>
+            <button type="button" class="ui-button ui-button-light" :disabled="busy" @click="logout()">{{ copy.logout }}</button>
+        </div>
+    </section>
+</template>
+<script>
+import { verificationReturn } from '@/auth/emailVerification';
+const text = {
+    bn: { title: 'ইমেইল যাচাই করুন', description: 'অ্যাকাউন্ট ব্যবহার করতে নিজের ইমেইলে পাঠানো কোড দিয়ে যাচাই করুন।', email: 'ইমেইল', code: '৬ সংখ্যার যাচাই কোড', send: 'কোড পাঠান', verify: 'ইমেইল যাচাই করুন', resend: 'নতুন কোড পাঠান', edit: 'ইমেইল সংশোধন করুন', logout: 'লগআউট', wait: 'অপেক্ষা করুন…', expired: 'কোডের মেয়াদ শেষ। নতুন কোড নিন।', error: 'অনুরোধটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।', continue: 'অ্যাকাউন্টে ফিরুন', retry: 'আবার চেষ্টা করুন' },
+    en: { title: 'Verify your email', description: 'Verify your own email address to use your account.', email: 'Email', code: '6-digit code', send: 'Send code', verify: 'Verify email', resend: 'Send a new code', edit: 'Change email', logout: 'Log out', wait: 'Please wait…', expired: 'Code expired. Request a new code.', error: 'The request failed. Please try again.', continue: 'Return to your account', retry: 'Try again' }
+};
+export default {
+    name: 'VerifyEmail',
+    data() { return { email: '', code: '', challenge: null, busy: true, message: '', statusError: false, verified: false, resendAt: 0, expiresAt: 0, now: Date.now(), timer: null, cancel: new AbortController() }; },
+    computed: {
+        copy() { return text[this.$i18n.locale] || text.bn; },
+        destination() { return verificationReturn(this.$route.query.from); },
+        remaining() { return Math.max(0, Math.ceil((this.resendAt - this.now) / 1000)); }
+    },
+    async created() {
+        this.timer = setInterval(() => { this.now = Date.now(); }, 1000);
+        await this.loadStatus();
+    },
+    beforeUnmount() { clearInterval(this.timer); this.cancel.abort(); },
+    methods: {
+        async loadStatus() {
+            this.busy = true; this.message = ''; this.statusError = false;
+            try {
+                await this.$stores.user.fetchMe();
+                if (this.cancel.signal.aborted) return;
+                const user = this.$stores.user.activeUser;
+                this.email = user.email || ''; this.verified = Boolean(user.email_verified_at);
+                if (this.$route.query.check === '1' && !user.requires_email_verification) await this.$router.replace(this.destination);
+            } catch (error) {
+                if (this.cancel.signal.aborted) return;
+                if (error.response?.status === 401) { await this.logout(); return; }
+                this.statusError = true; this.message = this.copy.error;
+            } finally { this.busy = false; }
+        },
+        error(error) {
+            const data = error.response?.data;
+            this.message = Object.values(data?.errors || {}).flat().join(' ') || data?.message || this.copy.error;
+            if (error.response?.status === 429) this.resendAt = Date.now() + Number(error.response.headers['retry-after'] || 60) * 1000;
+        },
+        async send() {
+            if (this.busy || this.remaining > 0) return;
+            this.busy = true; this.message = '';
+            try {
+                const response = await this.$axios.post(this.$apiServerBaseUrl + '/api/auth/email-verification/send', { email: this.email }, { signal: this.cancel.signal });
+                this.challenge = response.data.data; this.code = ''; this.now = Date.now();
+                this.resendAt = this.now + this.challenge.resend_after_in_seconds * 1000;
+                this.expiresAt = this.now + this.challenge.otc_expired_after_in_seconds * 1000;
+            } catch (error) { if (!this.cancel.signal.aborted) this.error(error); }
+            finally { this.busy = false; }
+        },
+        async verify() {
+            if (this.busy || !this.challenge) return;
+            this.busy = true; this.message = '';
+            try {
+                const response = await this.$axios.post(this.$apiServerBaseUrl + '/api/auth/email-verification/verify', { challenge_id: this.challenge.challenge_id, code: this.code }, { signal: this.cancel.signal });
+                this.$stores.user.setActiveUser(response.data.data.attributes);
+                await this.$router.replace(this.destination);
+            } catch (error) { if (!this.cancel.signal.aborted) this.error(error); }
+            finally { this.busy = false; }
+        },
+        edit() { this.challenge = null; this.code = ''; this.message = ''; },
+        async logout() { await this.$stores.auth.logout(); await this.$router.replace({ name: 'login' }); }
+    }
+};
+</script>

@@ -26,14 +26,7 @@
                     :errors="errors"
                     @update:field="userData.mobile = $event"
                 />
-                <EditTextField
-                    name="email"
-                    type="email"
-                    label="Email"
-                    :data="userData.email"
-                    :errors="errors"
-                    @update:field="userData.email = $event"
-                />
+                <div><p>{{ userData.email }}</p><router-link class="ui-button ui-button-light" :to="{ name: 'verify-email', query: { from: $route.fullPath } }">{{ $i18n.locale === 'bn' ? 'ইমেইল যাচাই বা পরিবর্তন করুন' : 'Verify or change email' }}</router-link></div>
                 <EditTextField
                     name="dob"
                     type="date"

@@ -54,6 +54,7 @@ export const useUserStore = defineStore("user", {
     },
     fetchMe() {
       const appStores = useStores();
+      const token = appStores.auth.access_token;
       return new Promise((resolve, reject) => {
         var url = mixin.methods.getApiUrl("/api/auth/me");
         const headers = mixin.methods.getAuthorizationBearerToken();
@@ -63,10 +64,9 @@ export const useUserStore = defineStore("user", {
           method: "GET"
         }).then(response => {
           const user = response.data.data.attributes;
-          appStores.user.setActiveUser(user);
+          if (token === appStores.auth.access_token) appStores.user.setActiveUser(user);
           resolve(response);
         }).catch(err => {
-          console.log("err:", err);
           reject(err);
         });
       });

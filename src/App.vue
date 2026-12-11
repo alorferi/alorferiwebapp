@@ -8,7 +8,7 @@
         </nav>
         <a v-if="isLoggedIn" class="social-skip" href="#social-main">{{ $t("social.skip") }} ↓</a>
         <div class="app-content" :class="isLoggedIn ? 'social-app-content' : 'app-container mt-[70px]'">
-            <div v-if="isLoggedIn" class="social-layout">
+            <div v-if="isLoggedIn && $route.name !== 'verify-email'" class="social-layout">
                 <AppSidebar v-model="menuOpen" />
                 <main id="social-main" class="social-main" tabindex="-1">
                     <PageHeading
@@ -30,7 +30,7 @@
             <div v-else><router-view /></div>
             <BottomBar v-if="!isLoggedIn" />
         </div>
-        <nav v-if="isLoggedIn" class="social-bottom-nav" :aria-label="$t('social.navigation')">
+        <nav v-if="isLoggedIn && $route.name !== 'verify-email'" class="social-bottom-nav" :aria-label="$t('social.navigation')">
             <router-link
                 v-for="link in bottomLinks"
                 :key="link.name"

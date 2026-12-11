@@ -44,7 +44,7 @@ function redirectToCompany(url) {
 }
 let router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [{
+  routes: [{ path: "/verify-email", name: "verify-email", component: () => import("@/views/auth/VerifyEmail.vue"), meta: { requiresAuth: true } }, {
     path: "/",
     name: "home",
     component: Home,

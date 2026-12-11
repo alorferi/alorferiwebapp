@@ -98,3 +98,9 @@ must be available.
 See [the modernization record](docs/modernization.md) for versions, verification,
 remaining upstream audit findings and rollback. The earlier
 [dependency recovery record](docs/dependency-recovery.md) is historical.
+
+## Email verification
+
+The `/verify-email` screen supports email OTP entry, resend cooldowns, address correction and logout. Signed-in navigation refreshes verification state from `/api/auth/me`; protected API responses with `EMAIL_VERIFICATION_REQUIRED` route to this screen without discarding the login token. Email changes from profile settings also use this screen and preserve the current email until the replacement is verified.
+
+Use the canonical `https://dash.alorferi.com` API origin in production; avoid the legacy hostname redirect for API POST requests. Publish this web client and the updated Android client before enabling the backend's `EMAIL_VERIFICATION_REQUIRED` flag. The backend defaults it to false for staged rollout. Browser tests use intercepted APIs and never send a real SMS/email.
