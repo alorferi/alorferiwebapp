@@ -3,15 +3,33 @@ import { flushPromises, mount } from '@vue/test-utils';
 import VerifyEmail from '@/views/auth/VerifyEmail.vue';
 
 afterEach(() => { vi.useRealTimers(); });
-function screen() {
-    const user = { id: 'reader', email: null, requires_email_verification: true };
+function screen(overrides = {}, locale = 'bn') {
+    const user = { id: 'reader', email: null, requires_email_verification: true, ...overrides };
     const stores = { user: { activeUser: user, fetchMe: vi.fn().mockResolvedValue(), setActiveUser: vi.fn() }, auth: { logout: vi.fn().mockResolvedValue() } };
     const axios = { post: vi.fn() };
     const router = { replace: vi.fn().mockResolvedValue() };
-    const wrapper = mount(VerifyEmail, { global: { stubs: { RouterLink: true }, mocks: { $stores: stores, $axios: axios, $router: router, $route: { query: { from: '/libraries/one' } }, $i18n: { locale: 'bn' }, $apiServerBaseUrl: 'https://api.example.test' } } });
+    const wrapper = mount(VerifyEmail, { global: { stubs: { RouterLink: true }, mocks: { $stores: stores, $axios: axios, $router: router, $route: { query: { from: '/libraries/one' } }, $i18n: { locale }, $apiServerBaseUrl: 'https://api.example.test' } } });
     return { wrapper, stores, axios, router };
 }
 describe('email verification screen', () => {
+    it.each(['bn', 'en'])('shows verified state without asking for verification again (%s)', async locale => {
+        const { wrapper, axios } = screen({ email: 'reader@example.test', email_verified_at: '2026-12-11T00:00:00Z', requires_email_verification: false }, locale);
+        await flushPromises();
+        expect(wrapper.find('form').exists()).toBe(false);
+        expect(wrapper.text()).toContain(locale === 'bn' ? 'যাচাই করা' : 'Verified');
+        expect(wrapper.text()).not.toContain(locale === 'bn' ? 'ইমেইল যাচাই করুন' : 'Verify your email');
+        await wrapper.findAll('button').find(button => button.text() === (locale === 'bn' ? 'পরিবর্তন করুন' : 'Change')).trigger('click');
+        await wrapper.get('input').setValue(' Reader@Example.test ');
+        expect(wrapper.get('form button').attributes('disabled')).toBeDefined();
+        await wrapper.get('form').trigger('submit');
+        expect(axios.post).not.toHaveBeenCalled();
+        await wrapper.get('input').setValue('new@example.test');
+        expect(wrapper.get('form button').attributes('disabled')).toBeUndefined();
+        await wrapper.findAll('button').find(button => button.text() === (locale === 'bn' ? 'বাতিল' : 'Cancel')).trigger('click');
+        expect(wrapper.find('form').exists()).toBe(false);
+        expect(wrapper.text()).toContain('reader@example.test');
+        wrapper.unmount();
+    });
     it('sends a code, prevents early resends and completes the original navigation', async () => {
         const { wrapper, axios, stores, router } = screen();
         await flushPromises();

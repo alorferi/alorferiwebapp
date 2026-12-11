@@ -9,6 +9,7 @@
                 </span>
             </div>
             <input
+                v-bind="$attrs"
                 :type="type"
                 :name="name"
                 class="ui-field"
@@ -29,6 +30,7 @@
 
 <script>
 export default {
+  inheritAttrs: false,
   emits: ["update:field"],
   name: "EditTextField",
   props: {

@@ -104,3 +104,25 @@ remaining upstream audit findings and rollback. The earlier
 The `/verify-email` screen supports email OTP entry, resend cooldowns, address correction and logout. Signed-in navigation refreshes verification state from `/api/auth/me`; protected API responses with `EMAIL_VERIFICATION_REQUIRED` route to this screen without discarding the login token. Email changes from profile settings also use this screen and preserve the current email until the replacement is verified.
 
 Use the canonical `https://dash.alorferi.com` API origin in production; avoid the legacy hostname redirect for API POST requests. Publish this web client and the updated Android client before enabling the backend's `EMAIL_VERIFICATION_REQUIRED` flag. The backend defaults it to false for staged rollout. Browser tests use intercepted APIs and never send a real SMS/email.
+
+## Verified contact changes
+
+Profile and library editing use `ContactEditor.vue` beside the ordinary form. New email/mobile values stay pending until the code sent to that destination is verified; normal saves omit contact fields and verification timestamps. Verification updates contact state without replacing unsaved name/address drafts. Personal verification refreshes the signed-in user, while library proof updates only library contacts.
+
+Saved verified contacts show a green tick with Verified/যাচাই করা and a Change action. Existing unverified values offer Verify; missing contacts offer Add. Equivalent verified input (email case/outer whitespace or Bangladesh mobile aliases) cannot send another code. The standalone email screen also opens with a verified summary and explicit Change/Cancel actions. Verified status remains through cancellation and reloads from saved channel timestamps.
+
+Requires the backend contact-binding migration and authenticated `/api/auth/{email|mobile}-verification/{send|verify}` and `/api/libraries/{library}/contact-verification/{email|mobile}/{send|verify}` endpoints. Contact proof remains required with the staged mandatory-email flag off. Coordinate web/dashboard/Android releases with the backend; older clients cannot directly change mobile. Keep the account access gate off until all clients are available.
+
+Contact work verified on 2026-12-11: 25 unit/component tests, lint, production build, and fixture API Chrome checks at 390px/1280px covering all four contact edits, wrong codes, draft preservation and ordinary save payloads. No production API writes or real delivery were used.
+
+Verified-tick update on 2026-12-11: 53 tests, lint and production build passed. Chrome component fixtures covered Bengali/English at 390px/1280px, all contact scopes/channels, equivalent-value request suppression, cancel, successful verification and reopening, plus standalone/unverified/missing states.
+
+## Library About
+
+Library About groups identity/counts, introduction, verified contacts, visiting information and secondary details into responsive cards. Direct visits load the requested library with retry and scoped Edit access; the embedded tab retains existing identity/follow/membership controls. Phone/email/web/map links only use their intended destination types, missing coordinates suppress the map, and long descriptions expand without dropping text. Public-link copy has a selectable fallback; QR/logo failures remain readable. Bengali/English layouts were checked at 390px, 768px and 1280px. The 61-test suite, lint and production build passed on 2026-12-11.
+
+## Redesigned editors
+
+Profile and library edit pages share green section cards, responsive fields, a persistent Save/Cancel area and a separate verified-contact panel. Draft guards protect reload/navigation, allow explicit discard, clear after restoring original values and do not block logout/session recovery. Loading/retry, validation focus and duplicate-submit states are explicit. New profile fields use the supported nickname/introduction/address API fields; library saves send editable fields only, with post code inside the flattened address resource.
+
+On 2026-12-11, 32 tests, lint and production build passed. Isolated Chrome checks covered both Bengali and English at 390px/1280px, OTP/error flows, unsaved guards, independent normal saves and preserved drafts. These browser checks used intercepted fixture APIs; no production writes or real delivery were used.

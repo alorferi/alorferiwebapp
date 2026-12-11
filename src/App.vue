@@ -77,9 +77,6 @@ export default {
         "my-libraries": ["myLibraries", "myLibrariesDescription"],
         "courses.index": ["courses", "coursesDescription"],
         "my-courses": ["myCourses", "myCoursesDescription"],
-        "users.edit-me": ["editProfile", "profileDescription"],
-        "library-create": ["createLibrary", "createDescription"],
-        "library-edit": ["editLibrary", "editDescription"],
         "courses.apply": ["applyCourse", "applyDescription"]
       }[this.$route.name];
     },
