@@ -913,8 +913,11 @@ async function main() {
         });
         await check("Bengali language is shared between auth pages and survives refresh", async () => {
             await reset();
+            const passwordHint = "document.querySelector('#reader-login-password:placeholder-shown')?.placeholder";
+            assert.equal(await evaluate(passwordHint), "Enter your password");
             await evaluate("document.querySelector('.reader-language button[lang=bn]').click()");
             await waitFor("document.documentElement.lang === 'bn'", "Bengali homepage");
+            assert.equal(await evaluate(passwordHint), "আপনার পাসওয়ার্ড লিখুন");
             assert.match(await evaluate("document.querySelector('.reader-story').innerText"), /পাঠাগারভিত্তিক/);
             await screenshot("mobile-bengali-login");
             await openSignup();

@@ -54,6 +54,7 @@
                                 :type="showPassword ? 'text' : 'password'"
                                 required
                                 autocomplete="current-password"
+                                :placeholder="copy.passwordPlaceholder"
                                 :disabled="busy"
                                 :aria-invalid="Boolean(errors.password)"
                                 :aria-describedby="errors.password ? 'reader-login-password-error' : undefined"
