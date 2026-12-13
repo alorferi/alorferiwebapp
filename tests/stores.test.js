@@ -55,11 +55,17 @@ describe('native Pinia stores', () => {
             expect(stores.post.postsPaging.generation).toBeGreaterThan(generation);
         } finally { api.defaults.adapter = previous; }
     });
-    it('deduplicates cart entries and restores saved language in a new app', () => {
+    it('deduplicates cart entries', () => {
         stores.myCart.addProductToCart({ id: 4, name: 'Book' });
         stores.myCart.addProductToCart({ id: 4, name: 'Book' });
         expect(stores.myCart.myCart).toHaveLength(1);
-        stores.language.setActiveLanguage('bn');
+    });
+    it('defaults to Bangla and restores a saved language in a new app', () => {
+        expect(stores.language.activeLanguage).toBe('bn');
+        stores.language.setActiveLanguage('en');
+        const restored = freshStores();
+        expect(restored.language.activeLanguage).toBe('en');
+        restored.language.setActiveLanguage('bn');
         expect(freshStores().language.activeLanguage).toBe('bn');
     });
 });

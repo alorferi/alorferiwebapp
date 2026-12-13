@@ -97,7 +97,6 @@ export default {
     }
   },
   created() {
-    this.$i18n.locale = this.$stores.language.activeLanguage;
     this.$stores.pageTitle.setPageTitle(this.$route.meta.title || "Alor Feri");
   },
   mounted() {
@@ -111,6 +110,13 @@ export default {
     window.removeEventListener("resize", this.screenChanged);
   },
   watch: {
+    "$stores.language.activeLanguage": {
+      immediate: true,
+      handler(language) {
+        this.$i18n.locale = language;
+        document.documentElement.lang = language;
+      }
+    },
     $route(to, from) {
       this.menuOpen = false;
       this.typing = false;

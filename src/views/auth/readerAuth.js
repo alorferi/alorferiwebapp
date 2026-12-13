@@ -174,7 +174,6 @@ export default {
   },
   watch: {
     language(value, previous) {
-      document.documentElement.lang = value;
       Object.keys(COPY[previous]).forEach(key => {
         if (this.message === COPY[previous][key]) this.message = COPY[value][key];
         if (this.codeError === COPY[previous][key]) this.codeError = COPY[value][key];
@@ -196,7 +195,6 @@ export default {
       const app = document.getElementById("app");
       if (app && !this._readerLeaving) app.classList.add("reader-auth-active");
     });
-    document.documentElement.lang = this.language;
   },
   beforeUnmount() {
     this._readerLeaving = true;
@@ -212,7 +210,6 @@ export default {
   },
   methods: {
     setLanguage(language) {
-      this.$i18n.locale = language;
       this.$stores.language.setActiveLanguage(language);
     },
     goTo(name) {

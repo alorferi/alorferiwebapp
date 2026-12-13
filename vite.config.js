@@ -8,7 +8,7 @@ export default defineConfig(({mode})=>{
         plugins:[vue(),tailwindcss()],
         resolve:{alias:{'@':fileURLToPath(new URL('./src',import.meta.url))},extensions:['.mjs','.js','.json','.vue']},
         envPrefix:'VITE_PUBLIC_',
-        define:{__ALORFERI_API_BASE_URL__:JSON.stringify(env.VITE_API_BASE_URL||env.VUE_APP_API_SERVER_BASE_URL||'')},
+        define:{__ALORFERI_API_BASE_URL__:JSON.stringify(env.VITE_API_BASE_URL||env.VUE_APP_API_SERVER_BASE_URL||'https://dash.alorferi.com')},
         server:{host:'127.0.0.1',port:8080,strictPort:true},
         preview:{host:'127.0.0.1',port:4173,strictPort:true},
         build:{target:['chrome111','edge111','firefox128','safari16.4'],outDir:'dist'},

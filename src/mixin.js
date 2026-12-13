@@ -12,7 +12,7 @@ export default {
     getLang: function () {
       return this.$stores.language.activeLanguage;
     },
-    formatDate: function (value, expectedFormat = "DD MMMM YYYY", language = "en") {
+    formatDate: function (value, expectedFormat = "DD MMMM YYYY", language = null) {
       try {
         var date = moment(value);
         const ln = language == null ? this.$stores.language.activeLanguage : language;

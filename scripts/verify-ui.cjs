@@ -658,9 +658,11 @@ async function main() {
         for (let i = 0; i < 150 && loadCount <= before; i++) await delay(100);
         await waitFor("window.__ALORFERI_TEST__?.app", "Vue mount");
     }
-    async function reset(overrides = {}, query = "") {
+    async function reset(overrides = {}, query = "", savedLanguage = "en") {
         scenario = { login: "ok", profile: "ok", registration: "ok", ...overrides };
-        const injected = await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.clear();" });
+        const source = "localStorage.clear();" +
+            (savedLanguage ? `localStorage.setItem('lang', ${JSON.stringify(savedLanguage)});` : "");
+        const injected = await send("Page.addScriptToEvaluateOnNewDocument", { source });
         await navigate(base + "/" + query);
         await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: injected.identifier });
         await waitFor("document.querySelector('#app').classList.contains('reader-auth-active')", "visitor shell");
@@ -719,7 +721,17 @@ async function main() {
         );
     }
     if (!process.env.UI_SMOKE_ONLY) {
-        await reset();
+        await check("first visit defaults to Bangla and remembers an English selection", async () => {
+            await reset({}, "", null);
+            assert.equal(await evaluate("document.documentElement.lang"), "bn");
+            assert.equal(await evaluate(app + ".$i18n.locale"), "bn");
+            assert.match(await evaluate("document.querySelector('.reader-story').innerText"), /পাঠাগারভিত্তিক/);
+            await evaluate("document.querySelector('.reader-language button[lang=en]').click()");
+            await waitFor("document.documentElement.lang === 'en'", "switch to English");
+            await reloadPage();
+            await waitFor("document.querySelector('.reader-login-card') && document.documentElement.lang === 'en'", "saved English");
+            assert.equal(await evaluate(app + ".$i18n.locale"), "en");
+        });
         await resize(1440, 900);
         await check("warm library homepage preserves its design and places signup below login", async () => {
             assert.equal(await evaluate("document.documentElement.lang"), "en");
@@ -1015,6 +1027,7 @@ async function main() {
             );
             await replyApi(heldProfiles.shift(), 200, { data: { attributes: user } });
             await waitFeed();
+            scenario.profile = "ok";
             await reloadPage();
             await waitFeed();
             assert(
@@ -1051,7 +1064,8 @@ async function main() {
             assert.equal(registration.data.gender, "o");
             assert.equal(registration.code, "");
             assert.equal(count("/api/auth/login"), 1);
-            assert.equal(count("/api/auth/me", "GET"), 1);
+            // Signup loads the profile, then the protected route refreshes email verification.
+            assert.equal(count("/api/auth/me", "GET"), 2);
         });
         await check("inline verification supports rejected/expired codes, resend and leading-zero paste", async () => {
             await reset({ registration: "otc" });

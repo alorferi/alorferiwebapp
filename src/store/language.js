@@ -2,7 +2,7 @@ import { defineStore } from "pinia";
 import { useStores } from "./registry";
 export const useLanguageStore = defineStore("language", {
   state: () => ({
-    activeLanguage: localStorage.getItem("lang") || "en"
+    activeLanguage: localStorage.getItem("lang") === "en" ? "en" : "bn"
   }),
   getters: {},
   actions: {

@@ -13,8 +13,8 @@ npm install --global npm@12.2.3
 npm ci
 ```
 
-Copy `.env.example` to `.env` when setting up a new checkout and configure
-`VITE_API_BASE_URL` with the API origin. Existing private `.env` files are preserved;
+The API origin defaults to `https://dash.alorferi.com`. To override it, set
+`VITE_API_BASE_URL` in `.env`. Existing private `.env` files take precedence.
 `VUE_APP_API_SERVER_BASE_URL` remains supported as a migration fallback.
 API origins are public browser configuration. Never put credentials or client
 secrets in frontend environment variables. Only the API origin is explicitly
@@ -79,6 +79,7 @@ The 23 native Pinia domain stores live in `src/store`. Components use their
 state and actions directly through `$stores`; `$actions` binds the few dynamic
 action names used by shared lists and upload dialogs. Vuex and PortalVue are
 removed. API calls share `src/api.js`; authentication requests use AbortController.
+The interface opens in Bangla unless the user has saved English in this browser.
 English and Bengali messages are explicit imports; `i18n:report` checks parity
 and literal translation references without the obsolete Vue CLI plugin.
 
