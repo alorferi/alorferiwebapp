@@ -3,6 +3,7 @@ export const companyLinks = Object.freeze({
   careers: "https://about.alorferi.com/careers",
   contact: "https://about.alorferi.com/contact",
   products: "https://about.alorferi.com/products",
+  googlePlay: "https://play.google.com/store/apps/details?id=com.provatsoft.alorferi",
   facebook: "https://www.facebook.com/alorferi",
   youtube: "https://www.youtube.com/@AlorFeri"
 });

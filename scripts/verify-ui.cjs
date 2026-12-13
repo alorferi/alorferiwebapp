@@ -47,6 +47,7 @@ const company = {
     careers: "https://about.alorferi.com/careers",
     contact: "https://about.alorferi.com/contact",
     products: "https://about.alorferi.com/products",
+    googlePlay: "https://play.google.com/store/apps/details?id=com.provatsoft.alorferi",
 };
 let scenario = { login: "ok", profile: "ok", registration: "ok" };
 let requestStart = 0;
@@ -640,6 +641,18 @@ async function main() {
         results.push({ name, passed: true });
         console.log("PASS " + name);
     }
+    async function checkGooglePlay(container, language) {
+        const link = await evaluate(`(() => {
+            const a = document.querySelector(${JSON.stringify(container + " .google-play-link")});
+            return {href: a.href, target: a.target, rel: a.rel, text: a.textContent.trim(),
+                visible: a.getBoundingClientRect().height >= 44, current: a.hasAttribute('aria-current')};
+        })()`);
+        assert.equal(link.href, company.googlePlay);
+        assert.equal(link.target, "_blank");
+        assert.match(link.rel, /noopener/);
+        assert.equal(link.text, language === "bn" ? "Google Play থেকে ডাউনলোড করুন" : "Get it on Google Play");
+        assert(link.visible && !link.current, container + " has a visible Google Play action");
+    }
     async function reloadPage() {
         const before = loadCount;
         await send("Page.reload");
@@ -838,6 +851,7 @@ async function main() {
                             };
                         })()`);
                         const label = `${language}/${width}/${route}`;
+                        await checkGooglePlay(".reader-auth-panel", language);
                         assert(layout.overflow <= 1, label + " horizontal overflow");
                         assert.equal(layout.h1, 1, label + " one page heading");
                         assert.equal(layout.alignment, "center", label + " centered story");
@@ -1769,6 +1783,7 @@ async function main() {
             288
         );
         assert.equal(await evaluate("document.querySelector('.social-sidebar [aria-current=page]').pathname"), "/");
+        await checkGooglePlay(".social-sidebar", "en");
         await resize(390, 844);
         assert.equal(await evaluate("getComputedStyle(document.querySelector('.social-bottom-nav')).display"), "grid");
         await mouseClick(".social-bottom-nav button");
@@ -1799,6 +1814,7 @@ async function main() {
         assert.equal(await evaluate("getComputedStyle(document.querySelector('.social-bottom-nav')).display"), "none");
         await mouseClick(".social-menu-toggle");
         await waitFor("document.querySelector('.ui-drawer-panel')", "tablet drawer");
+        await checkGooglePlay(".ui-drawer-panel", "en");
         await resize(1024, 1000);
         await waitFor("!document.querySelector('[role=dialog]')", "desktop closes drawer");
         assert.equal(await evaluate("document.body.style.overflow"), "");
@@ -1812,8 +1828,8 @@ async function main() {
         await waitFeed();
         const personal = ["/users/me", "/libraries/my-libraries", "/my-courses"];
         assert.deepEqual(
-            await evaluate("[...document.querySelectorAll('.social-sidebar .social-nav-item')].map(a=>a.pathname)"),
-            ["/", "/libraries", "/users", "/courses"]
+            await evaluate("[...document.querySelectorAll('.social-sidebar .social-nav-item')].map(a=>a.getAttribute('href'))"),
+            ["/", "/libraries", "/users", "/courses", company.googlePlay]
         );
         assert(await evaluate("!document.querySelector('.social-sidebar a[href=\"/libraries/create\"]')"));
         await waitFor(
@@ -1874,9 +1890,15 @@ async function main() {
         await mouseClick(".social-bottom-nav button");
         await waitFor("document.querySelector('.ui-drawer-panel')", "primary mobile links");
         assert.deepEqual(
-            await evaluate("[...document.querySelectorAll('.ui-drawer-panel .social-nav-item')].map(a=>a.pathname)"),
-            ["/", "/libraries", "/users", "/courses"]
+            await evaluate("[...document.querySelectorAll('.ui-drawer-panel .social-nav-item')].map(a=>a.getAttribute('href'))"),
+            ["/", "/libraries", "/users", "/courses", company.googlePlay]
         );
+        await checkGooglePlay(".ui-drawer-panel", "bn");
+        await evaluate("document.querySelector('.ui-drawer-panel .google-play-link').addEventListener('click', e => e.preventDefault(), {once:true})");
+        await mouseClick(".ui-drawer-panel .google-play-link");
+        await waitFor("!document.querySelector('[role=dialog]')", "Google Play closes the navigation drawer");
+        await mouseClick(".social-bottom-nav button");
+        await waitFor("document.querySelector('.ui-drawer-panel')", "reopen mobile links");
         assert(await evaluate("!document.querySelector('.ui-drawer-panel a[href=\"/libraries/create\"]')"));
         await evaluate("document.querySelector('.ui-drawer-panel a[href=\"/libraries\"]').click()");
         await waitFor(

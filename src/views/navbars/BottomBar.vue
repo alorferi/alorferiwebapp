@@ -9,12 +9,7 @@
             <a :href="companyLinks.careers" target="_blank" rel="noopener noreferrer">{{ $t("social.careers") }}</a>
             <a :href="companyLinks.facebook" target="_blank" rel="noopener noreferrer">Facebook</a>
             <a :href="companyLinks.youtube" target="_blank" rel="noopener noreferrer">YouTube</a>
-            <a
-                href="https://play.google.com/store/apps/details?id=com.provatsoft.alorferi"
-                target="_blank"
-                rel="noopener noreferrer"
-                >{{ $t("social.app") }}</a
-            >
+            <a :href="companyLinks.googlePlay" target="_blank" rel="noopener noreferrer">{{ $t("social.app") }}</a>
         </nav>
     </footer>
     <div v-else class="app-footer border-t p-2">
@@ -143,8 +138,8 @@
                     {{ $t("download_the_app") }}
                 </div>
 
-                <a href="https://play.google.com/store/apps/details?id=com.provatsoft.alorferi" target="_blank">
-                    <img src="@/assets/images/defaults/google_play_get_on.png" width="250" alt="Alor Feri logo" />
+                <a :href="companyLinks.googlePlay" target="_blank" rel="noopener noreferrer">
+                    <img src="@/assets/images/defaults/google_play_get_on.png" width="250" :alt="$t('get_on_google_play')" />
                 </a>
 
                 <div class="mt-1 ml-2">

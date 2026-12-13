@@ -78,6 +78,7 @@
                             <path d="M5 7V5a3 3 0 0 1 6 0v2M4 7h8v7H4V7Z" /></svg
                         >{{ copy.authCaption }}
                     </p>
+                    <GooglePlayLink class="reader-download" />
                 </div>
             </div>
         </main>
@@ -98,8 +99,11 @@
 </template>
 
 <script>
+import GooglePlayLink from "@/components/GooglePlayLink.vue";
+
 export default {
     name: "ReaderAuthLayout",
+    components: { GooglePlayLink },
     emits: ["language-change", "navigate"],
     props: {
         mode: { type: String, required: true, validator: value => ["login", "register"].includes(value) },

@@ -211,7 +211,7 @@
     min-width: 0;
     align-items: center;
     justify-content: center;
-    padding: 40px 32px;
+    padding: 20px 32px;
     background: #fffdf8;
     border-left: 1px solid #dbe1d8;
 }
@@ -507,6 +507,33 @@
     stroke-linecap: round;
     stroke-linejoin: round;
     fill: none;
+}
+.reader-download {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 44px;
+    margin: 16px auto 0;
+    padding: 10px 18px;
+    border-radius: 9px;
+    background: #192820;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    text-align: center;
+    text-decoration: none;
+}
+.reader-download i {
+    font-size: 20px;
+}
+.reader-download:hover {
+    background: #174b3a;
+    color: #fff;
+    text-decoration: none;
 }
 .reader-footer {
     display: flex;

@@ -11,12 +11,16 @@
         >
             <i :class="link.icon" aria-hidden="true"></i><span>{{ $t("social." + link.label) }}</span>
         </router-link>
+        <GooglePlayLink class="social-nav-item" @click="$emit('navigate')" />
     </nav>
 </template>
 <script>
+import GooglePlayLink from "@/components/GooglePlayLink.vue";
+
 export default {
   emits: ["navigate"],
   name: "AppLinks",
+  components: { GooglePlayLink },
   computed: {
     links() {
       return [{
