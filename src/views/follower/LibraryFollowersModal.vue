@@ -14,6 +14,7 @@
             @confirm="handleOk"
         >
             <Loading v-if="is_loading"></Loading>
+            <p v-else-if="!followers?.length" class="ui-empty-state">{{ $t('profilePage.noFollowers') }}</p>
             <UserFollowerListItem
                 v-else
                 v-for="follower in followers"
@@ -63,7 +64,7 @@ export default {
       }
     },
     titleTotalFollowers() {
-      return "Followers (" + this.totalFollowers + ")";
+      return this.$t("social.followers") + " (" + new Intl.NumberFormat(this.$i18n.locale).format(this.totalFollowers) + ")";
     }
   },
   async mounted() {},

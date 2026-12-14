@@ -2,7 +2,7 @@
     <article class="ui-card social-discovery-card">
         <UserPhoto :user="item" size="56" />
         <h2>
-            <router-link :to="{ name: 'users.show', params: { user_id: item.id } }"
+            <router-link :to="profilePath(item)"
                 >{{ item.first_name }} {{ item.surname }}</router-link
             >
         </h2>

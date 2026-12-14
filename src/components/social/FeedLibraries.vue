@@ -11,7 +11,7 @@
         <template v-else
             ><ul v-if="libraries.length">
                 <li v-for="library in libraries" :key="library.id">
-                    <router-link :to="{ name: 'library-show', params: { id: library.id } }"
+                    <router-link :to="profilePath(library, true)"
                         ><LibraryLogo :library="library" size="28" /><span>{{ library.name }}</span></router-link
                     >
                 </li>

@@ -15,6 +15,7 @@ export function installEmailVerification(api, router, stores) {
             } catch (error) {
                 if (error.response?.status === 401) {
                     await stores.auth.logout();
+                    if (to.meta?.publicProfile) return;
                     return { name: 'login', query: { from: to.fullPath } };
                 }
                 return { name: 'verify-email', query: { from: verificationReturn(to.fullPath), check: '1' } };

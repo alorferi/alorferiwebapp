@@ -6,7 +6,7 @@
                 <div class="min-w-0">
                     <router-link
                         class="font-semibold text-sm break-words"
-                        :to="{ name: 'users.show', params: { user_id: comment.user.id } }"
+                        :to="profilePath(comment.user)"
                         >{{ comment.user.first_name }} {{ comment.user.surname }}</router-link
                     >
                     <time class="block text-xs text-secondary" :datetime="comment.created_at">{{

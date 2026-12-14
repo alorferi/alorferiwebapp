@@ -36,3 +36,7 @@ Homestead.json
 .DS_Store
 .DS_Store
 dist/
+
+# Local Cloudflare tooling
+.wrangler/
+.dev.vars

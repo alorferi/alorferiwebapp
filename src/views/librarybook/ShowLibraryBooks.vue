@@ -1,90 +1,12 @@
 <template>
-    <div class="mt-2">
-        <SearchTextField @update:term="term = $event" />
-
-        <Loading v-if="libraryBookWrappers.length == 0"></Loading>
-        <div v-else>
-            <Paginator :meta="meta" @update:page="page = $event" />
-
-            <WrapperListView
-                :emptyListMessage="$t('social.emptyBooks')"
-                :dataWrapperList="libraryBookWrappers"
-                :listItemComponent="listItemComponent"
-            />
-
-            <Paginator :meta="meta" @update:page="page = $event" />
-        </div>
-    </div>
+    <ProfileDirectory :library="library" :item-component="row" books />
 </template>
-
 <script>
-import { markRaw } from "vue";
-import WrapperListView from "../../components/WrapperListView";
-import Loading from "../../components/Loading";
-import SearchTextField from "../../components/SearchTextField";
-import Paginator from "../../components/Paginator";
-import LibraryBookListItem from "./LibraryBookListItem";
+import ProfileDirectory from "@/components/profile/ProfileDirectory.vue";
+import row from "./LibraryBookListItem.vue";
 export default {
-  name: "ShowLibraryBooks",
-  props: ["library"],
-  components: {
-    Loading,
-    WrapperListView,
-    SearchTextField,
-    Paginator
-  },
-  async mounted() {
-    this.fetchLibraryBooks();
-  },
-  data: function () {
-    return {
-      show_loading: true,
-      term: null,
-      page: null,
-      listItemComponent: markRaw(LibraryBookListItem)
-    };
-  },
-  computed: {
-    libraryBookWrappers() {
-      return this.$stores.libraryBook.libraryBooksResponse == null ? [] : this.$stores.libraryBook.libraryBooksResponse.data;
-    },
-    meta() {
-      return this.$stores.libraryBook.libraryBooksResponse == null ? null : this.$stores.libraryBook.libraryBooksResponse.meta;
-    }
-  },
-  methods: {
-    fetchLibraryBooks: function (pTerm = null, pPage = null) {
-      var payload = {
-        term: pTerm,
-        page: pPage,
-        library_id: this.library.id
-      };
-      this.$stores.libraryBook.fetchLibraryBooks(payload).then(() => {
-        this.show_loading = false;
-      }).catch(() => {
-        this.show_loading = false;
-      });
-    }
-  },
-  watch: {
-    page: {
-      // the callback will be called immediately after the start of the observation
-      immediate: true,
-      handler(newVal, oldVal) {
-        if (newVal != oldVal) {
-          this.fetchLibraryBooks(this.term, this.page);
-        }
-      }
-    },
-    term: {
-      // the callback will be called immediately after the start of the observation
-      immediate: true,
-      handler(newVal, oldVal) {
-        if (newVal != oldVal) {
-          this.fetchLibraryBooks(this.term, this.page);
-        }
-      }
-    }
-  }
+    components: { ProfileDirectory },
+    props: { library: Object },
+    computed: { row() { return row; } }
 };
 </script>

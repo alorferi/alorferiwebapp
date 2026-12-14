@@ -1,0 +1,13 @@
+# Include inside the alorferi.com HTTPS server. The static shell remains
+# available when PHP-FPM is unavailable or the preview request fails.
+location @alorferi_profile {
+    include fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME /opt/alorferi-reader/profile-shell.php;
+    fastcgi_pass_request_headers off;
+    fastcgi_pass_request_body off;
+    fastcgi_param CONTENT_LENGTH "";
+    fastcgi_read_timeout 3s;
+    fastcgi_intercept_errors on;
+    error_page 500 502 503 504 = /index.html;
+    fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+}

@@ -58,10 +58,12 @@
 
             <ul class="m-0 flex list-none flex-col p-0 lg:flex-row lg:items-center ml-auto">
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <router-link class="ui-nav-link" :to="{ name: 'login' }">{{ $t("login") }}</router-link>
+                    <button v-if="$route.meta.publicProfile" type="button" class="ui-nav-link" @click="authenticate('login')">{{ $t("login") }}</button>
+                    <router-link v-else class="ui-nav-link" :to="{ name: 'login' }">{{ $t("login") }}</router-link>
                 </li>
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <router-link class="ui-nav-link" :to="{ name: 'register' }"> {{ $t("sign_up") }}</router-link>
+                    <button v-if="$route.meta.publicProfile" type="button" class="ui-nav-link" @click="authenticate('register')">{{ $t("sign_up") }}</button>
+                    <router-link v-else class="ui-nav-link" :to="{ name: 'register' }"> {{ $t("sign_up") }}</router-link>
                 </li>
                 <li class="">
                     <LanguageToggleButton />
@@ -103,7 +105,13 @@ export default {
     }
   },
   async mounted() {},
-  methods: {},
+  emits: ["authenticate"],
+  methods: {
+    authenticate(mode) {
+      this.navOpen = false;
+      this.$emit("authenticate", mode);
+    }
+  },
   watch: {
     $route() {
       this.navOpen = false;

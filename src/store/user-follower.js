@@ -8,6 +8,9 @@ export const useUserFollowerStore = defineStore("userFollower", {
   actions: {
     fetchUserFollowers(payload) {
       const appStores = useStores();
+      const source = "user:" + payload.user_id;
+      appStores.follower.setFollowingSource(source);
+      appStores.follower.clearFollowersResponse();
       return new Promise((resolve, reject) => {
         var url = mixin.methods.getApiUrl("/api/users/" + payload.user_id + "/followers");
         const headers = mixin.methods.getAuthorizationBearerToken();
@@ -16,6 +19,7 @@ export const useUserFollowerStore = defineStore("userFollower", {
           headers: headers,
           method: "GET"
         }).then(response => {
+          if (appStores.follower.followingSource !== source) return resolve(response);
           appStores.follower.clearFollowersResponse();
           appStores.follower.setFollowersResponse(response.data);
           resolve(response);

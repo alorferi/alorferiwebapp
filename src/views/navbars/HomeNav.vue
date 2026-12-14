@@ -33,7 +33,7 @@
                         activeUser.first_name
                     }}</span></template
                 >
-                <router-link class="ui-menu-item social-account-item" :to="{ name: 'users.me' }">
+                <router-link class="ui-menu-item social-account-item" :to="myProfilePath(activeUser)">
                     <i class="far fa-user" aria-hidden="true"></i><span>{{ $t("social.profile") }}</span>
                 </router-link>
                 <router-link class="ui-menu-item social-account-item" :to="{ name: 'my-libraries' }">

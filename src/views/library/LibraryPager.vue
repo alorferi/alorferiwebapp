@@ -1,304 +1,67 @@
 <template>
-    <div>
-        <LibraryCoverPhotoWithUpload :user="this.$stores.user.activeUser" :library="library" />
-        <div class="ui-card social-identity-card">
-            <div class="social-identity">
-                <div class="shrink-0">
-                    <LibraryLogoWithUpload :library="library" size="96" />
-                </div>
-
-                <div class="social-identity-info min-w-0 grow">
-                    <h3 class="text-success">{{ library.name }}</h3>
-
-                    <h5>
-                        <span
-                            v-if="library.address && library.address.house != null && library.address.house.length != 0"
-                        >
-                            {{ library.address.house }},
-                        </span>
-
-                        <span
-                            v-if="
-                                library.address &&
-                                library.address.village != null &&
-                                library.address.village.length != 0
-                            "
-                        >
-                            {{ library.address.village }},
-                        </span>
-
-                        <span v-if="library.address && library.address.police_station != null">
-                            {{ library.address.police_station.name }},
-                        </span>
-
-                        <span v-if="library.address && library.address.district != null">
-                            {{ library.address.district.name }}
-                        </span>
-
-                        <span v-if="library.address && library.address.post_code != null">
-                            - {{ library.address.post_code }}
-                        </span>
-                    </h5>
-
-                    <LibraryFollowersModal
-                        :show="showLibraryFollowers"
-                        @updateVisibleState="showLibraryFollowers = $event"
-                        :library="library"
-                    />
-
-                    <div class="social-identity-actions">
-                        <button
-                            class="ui-button ui-button-primary"
-                            type="button"
-                            :disabled="followBusy || !followReady"
-                            @click="toggleFollow"
-                        >
-                            {{ $t(isFollowingByMe ? "social.unfollow" : "social.follow") }}
-                        </button>
-                        <button
-                            v-if="myLibraryMembership == null && computeMyLibraryMemberRequest == null"
-                            class="ui-button ui-button-light"
-                            type="button"
-                            @click="showMemberRequestModal = true"
-                        >
-                            {{ $t("social.memberRequest") }}
-                        </button>
-                        <div v-if="followError" class="text-danger text-sm w-full">
-                            <span role="alert">{{ $t("social.followError") }}</span
-                            ><button
-                                type="button"
-                                class="social-read-more ml-2"
-                                @click="fetchLibraryFollowingByMeAction"
-                            >
-                                {{ $t("social.retry") }}
-                            </button>
-                        </div>
-                        <button
-                            class="ui-button ui-button-small ui-button-link mt-1 mb-1 mr-1"
-                            @click="showLibraryFollowers = !showLibraryFollowers"
-                        >
-                            {{ totalFollowers }}
-                        </button>
-
-                        <router-link
-                            v-if="hasMemberPermission('library_edit')"
-                            class="ui-button ui-button-light"
-                            :to="{ name: 'library-edit', params: { id: library.id } }"
-                            >{{ $t("social.editLibrary") }}</router-link
-                        >
-                        <span
-                            v-if="computeMyLibraryMemberRequest != null"
-                            class="text-sm text-secondary"
-                            role="status"
-                            >{{ $t("social.memberRequested") }}</span
-                        >
-                    </div>
-                </div>
-
-                <div class="social-library-qr">
-                    <img class="h-[64px]" :src="getQRCodeUrl(library)" alt="QR Code" width="64" height="64" />
-                </div>
-            </div>
-
-            <div class="social-profile-tabs">
-                <ul class="flex flex-wrap ui-tabs [&>li]:flex-1 [&>li]:text-center">
-                    <li class="" v-for="(tab, index) in getTabs" v-bind:key="index">
-                        <a
-                            class="ui-nav-link"
-                            href="#"
-                            :class="{ 'ui-selected': tab.active }"
-                            @click.prevent="clickTabItem(tab)"
-                            >{{ tabLabel(tab) }}</a
-                        >
-                    </li>
-                </ul>
-            </div>
-        </div>
-
-        <CreateLibraryMemberRequestModal
-            :showMemberRequestModal="showMemberRequestModal"
-            @onUpdateVisibleState="showMemberRequestModal = $event"
-            :library="library"
-            @onClickOk="myLibraryMemberRequest = $event"
-        />
-        <component :is="tabBody" :library="library"></component>
-    </div>
+    <ProfileLayout library :record="library" :member="!!membership" :pending="!!pending" :manager="hasMemberPermission('library_edit')"
+        @join="showRequest = true" @followers="showFollowers = true">
+        <template #cover><LibraryCoverPhotoWithUpload :library="library" /></template>
+        <template #avatar><LibraryLogoWithUpload :library="library" size="128" /></template>
+        <template #summary="{ openAbout }">
+            <section class="profile-summary">
+                <h2>{{ copy.story }}</h2>
+                <p v-if="library.about" class="profile-excerpt">{{ library.about }}</p>
+                <p v-if="hours"><i class="far fa-clock" aria-hidden="true" />{{ hours }}</p>
+                <p v-if="address" class="profile-contact"><i class="fas fa-location-dot" aria-hidden="true" />{{ address }}</p>
+                <p v-if="phone" class="profile-contact"><i class="fas fa-phone" aria-hidden="true" /><a :href="phone">{{ library.phone || library.mobile }}</a></p>
+                <p v-else-if="email" class="profile-contact"><i class="far fa-envelope" aria-hidden="true" /><a :href="email">{{ library.email }}</a></p>
+                <p v-if="!library.about && !address && !phone && !email && !hours">{{ copy.noStory }}</p>
+                <button type="button" class="profile-text-action" @click="openAbout">{{ $t("profilePage.details") }} <i class="fas fa-arrow-right" aria-hidden="true" /></button>
+            </section>
+        </template>
+        <template #posts><LibraryTimeline :library="library" /></template>
+        <template #books><ShowLibraryBooks :library="library" /></template>
+        <template #members><ShowLibraryMembers :library="library" /></template>
+        <template #about><LibraryAbout :library="library" /></template>
+    </ProfileLayout>
+    <LibraryFollowersModal :show="showFollowers" :library="library" @updateVisibleState="showFollowers = $event" />
+    <CreateLibraryMemberRequestModal :showMemberRequestModal="showRequest" :library="library"
+        @onUpdateVisibleState="showRequest = $event" @onClickOk="requested = true" />
 </template>
-
 <script>
-import { markRaw } from "vue";
-import LibraryLogoWithUpload from "@/views/library/LibraryLogoWithUpload";
-import LibraryTimeline from "@/views/library/LibraryTimeline";
-import LibraryBookIssuedHistory from "@/views/library/LibraryBookIssuedHistory";
-import LibraryAbout from "@/views/library/LibraryAbout";
+import ProfileLayout from "@/components/profile/ProfileLayout.vue";
+import LibraryLogoWithUpload from "./LibraryLogoWithUpload";
+import LibraryCoverPhotoWithUpload from "./LibraryCoverPhotoWithUpload";
+import LibraryTimeline from "./LibraryTimeline";
+import LibraryBookIssuedHistory from "./LibraryBookIssuedHistory";
+import LibraryAbout from "./LibraryAbout";
 import ShowLibraryBooks from "@/views/librarybook/ShowLibraryBooks";
 import ShowLibraryMembers from "@/views/librarymember/ShowLibraryMembers";
 import CreateLibraryMemberRequestModal from "@/views/librarymember/CreateLibraryMemberRequestModal";
-import LibraryCoverPhotoWithUpload from "@/views/library/LibraryCoverPhotoWithUpload";
 import LibraryFollowersModal from "@/views/follower/LibraryFollowersModal.vue";
+import { aboutText, addressText, clockTime, emailUrl, phoneUrl } from "./aboutPresentation";
+
 export default {
-  name: "LibraryPager",
-  components: {
-    LibraryLogoWithUpload,
-    LibraryTimeline,
-    LibraryAbout,
-    ShowLibraryMembers,
-    ShowLibraryBooks,
-    LibraryBookIssuedHistory,
-    CreateLibraryMemberRequestModal,
-    LibraryFollowersModal,
-    LibraryCoverPhotoWithUpload
-  },
-  async mounted() {
-    this.fetchLibraryFollowersAction();
-    // this.fetchLibraryFollowingAction();
-    this.fetchLibraryFollowingByMeAction();
-    this.initTabItems();
-    this.$stores.pageTitle.setPageTitle(this.library.name);
-  },
-  computed: {
-    isFollowingByMe() {
-      return this.$stores.follower.followingSource === "library:" + this.library.id && this.$stores.follower.followingByMe != null;
+    name: "LibraryPager",
+    components: { ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline, LibraryAbout,
+        ShowLibraryMembers, ShowLibraryBooks, LibraryFollowersModal, CreateLibraryMemberRequestModal,
+        // Keep the existing dynamic issue-history registration without adding a public tab.
+        // eslint-disable-next-line vue/no-unused-components
+        LibraryBookIssuedHistory
     },
-    totalFollowers() {
-      var total = 0;
-      if (this.$stores.follower.followersResponse.meta) {
-        total = this.$stores.follower.followersResponse.meta.total;
-      }
-      return this.$t("social.followers") + " (" + total + ")";
+    data: () => ({ showFollowers: false, showRequest: false, requested: false }),
+    computed: {
+        library() { return this.$stores.library.library; },
+        membership() { return this.getMyLibraryMembership(this.library.id); },
+        pending() { return this.requested || this.getMyLibraryMemberRequest(this.library.id); },
+        copy() { return aboutText[this.$i18n.locale] || aboutText.en; },
+        address() { return addressText(this.library.address); },
+        phone() { return phoneUrl(this.library.phone || this.library.mobile); },
+        email() { return emailUrl(this.library.email); },
+        hours() {
+            const opens = clockTime(this.library.opening_time_at, this.$i18n.locale);
+            const closes = clockTime(this.library.closing_time_at, this.$i18n.locale);
+            return opens && closes ? opens + " – " + closes : "";
+        }
     },
-    library() {
-      return this.$stores.library.library;
-    },
-    myLibraryMembership() {
-      return this.getMyLibraryMembership(this.library.id);
-    },
-    computeMyLibraryMemberRequest() {
-      if (this.myLibraryMemberRequest) {
-        return this.myLibraryMemberRequest;
-      } else {
-        return this.getMyLibraryMemberRequest(this.library.id);
-      }
-    },
-    getTabs() {
-      return this.tabs;
-    },
-    tabBody() {
-      return this.activeTab.tabBody;
+    mounted() {
+        this.$stores.libraryFollower.fetchLibraryFollowers({ library_id: this.library.id }).catch(() => {});
     }
-  },
-  data: function () {
-    return {
-      tabs: [],
-      activeTab: {},
-      followBusy: false,
-      followReady: false,
-      followError: false,
-      showMemberRequestModal: false,
-      myLibraryMemberRequest: null,
-      showLibraryFollowers: false
-    };
-  },
-  methods: {
-    tabLabel(tab) {
-      const key = {
-        TimeLine: "timeline",
-        Timeline: "timeline",
-        About: "about"
-      }[tab.title] || (tab.title.startsWith("Books") ? "books" : tab.title.startsWith("Members") ? "members" : null);
-      const count = tab.title.match(/\(.*\)/);
-      return key ? this.$t("social." + key) + (count ? " " + count[0] : "") : tab.title;
-    },
-    async toggleFollow() {
-      if (this.followBusy || !this.followReady) return;
-      this.followBusy = true;
-      this.followError = false;
-      try {
-        await this.$actions[this.isFollowingByMe ? "unFollowLibraryByMe" : "followLibraryByMe"]({
-          library_id: this.library.id
-        });
-      } catch (error) {
-        this.followError = true;
-      } finally {
-        this.followBusy = false;
-      }
-    },
-    fetchLibraryFollowersAction() {
-      const self = this;
-      this.$stores.libraryFollower.fetchLibraryFollowers({
-        library_id: self.library.id
-      }).then(() => {}).catch(() => {}).finally(() => {});
-    },
-    fetchLibraryFollowingByMeAction() {
-      const self = this;
-      self.followReady = false;
-      this.$stores.libraryFollower.fetchLibraryFollowingByMe({
-        library_id: self.library.id
-      }).then(() => {
-        self.followReady = true;
-        self.followError = false;
-      }).catch(error => {
-        if (error.response && error.response.status === 404) self.followReady = true;else self.followError = true;
-      });
-    },
-    followLibraryByMeAction() {
-      const self = this;
-      this.$stores.libraryFollower.followLibraryByMe({
-        library_id: self.library.id
-      }).then(() => {}).catch(() => {}).finally(() => {});
-    },
-    unFollowLibraryByMeAction() {
-      const self = this;
-      this.$stores.libraryFollower.unFollowLibraryByMe({
-        library_id: self.library.id
-      }).then(() => {}).catch(() => {}).finally(() => {});
-    },
-    initTabItems() {
-      var library = this.$stores.library.library;
-      this.tabs.push({
-        title: "Timeline",
-        tabBody: markRaw(LibraryTimeline),
-        active: true
-      });
-      // this.tabs.push({
-      //     title: "Issued Books",
-      //     tabBody: markRaw(LibraryBookIssuedHistory),
-      //     active: false
-      // });
-      this.tabs.push({
-        title: "Books (" + library.total_books + ")",
-        tabBody: markRaw(ShowLibraryBooks),
-        active: false
-      });
-      this.tabs.push({
-        title: "Members(" + library.total_members + ")",
-        tabBody: markRaw(ShowLibraryMembers),
-        active: false
-      });
-      this.tabs.push({
-        title: "About",
-        tabBody: markRaw(LibraryAbout),
-        active: false
-      });
-      this.activeTab = this.tabs[0];
-    },
-    isActive: function (item) {
-      return {
-        active: item.active
-      };
-    },
-    clickTabItem(tab) {
-      if (tab != this.activeTab) {
-        tab.active = true;
-        this.activeTab.active = false;
-        this.activeTab = tab;
-      }
-    },
-    getQRCodeUrl(library) {
-      return this.getApiUrl("/qr-codes/library_qr_codes/lib_qr_" + library.id + ".svg");
-    }
-  }
 };
 </script>
-
-<style scoped></style>

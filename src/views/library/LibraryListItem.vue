@@ -2,7 +2,7 @@
     <article class="ui-card social-discovery-card">
         <LibraryLogo :library="item" size="56" />
         <h2>
-            <router-link :to="{ name: 'library-show', params: { id: item.id } }">{{ item.name }}</router-link>
+            <router-link :to="profilePath(item, true)">{{ item.name }}</router-link>
         </h2>
         <p v-if="item.address">
             {{ [item.address.village, item.address.district && item.address.district.name].filter(Boolean).join(", ") }}

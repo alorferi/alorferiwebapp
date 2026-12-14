@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { useStores } from "./registry";
 export const usePageTitleStore = defineStore("pageTitle", {
   state: () => ({
+    profileKind: null,
     pageTitle: "Welcome"
   }),
   getters: {},

@@ -33,25 +33,11 @@ export const useLibraryBookStore = defineStore("libraryBook", {
         });
       });
     },
-    fetchLibraryBooks(payload) {
-      const appStores = useStores();
-      return new Promise((resolve, reject) => {
-        const endPoint = "/api/libraries/" + payload.library_id + "/books";
-        var url = mixin.methods.getApiUrl(endPoint, payload.term, payload.page);
-        const headers = mixin.methods.getAuthorizationBearerToken();
-        axios({
-          url: url,
-          headers: headers,
-          method: "GET"
-        }).then(response => {
-          const libraryBooksResponse = response.data;
-          appStores.libraryBook.setLibraryBooksResponse(libraryBooksResponse);
-          resolve(response);
-        }).catch(err => {
-          console.log("err:", err);
-          reject(err);
-        });
-      });
+    async fetchLibraryBooks({ library_id, term, page, signal }) {
+      const url = mixin.methods.getApiUrl("/api/libraries/" + library_id + "/books", term, page);
+      const response = await axios.get(url, { ...mixin.methods.getHeaderWithAuthorizationBearerToken(), signal });
+      if (!signal?.aborted) this.setLibraryBooksResponse(response.data);
+      return response;
     }
   }
 });

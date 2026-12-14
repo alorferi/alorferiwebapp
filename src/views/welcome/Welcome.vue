@@ -1,6 +1,7 @@
 <template>
     <ReaderAuthLayout
         mode="login"
+        :embedded="embedded"
         :copy="copy"
         :language="language"
         :home-location="homeLocation"
@@ -95,7 +96,8 @@
                         }}<span v-if="!busy" aria-hidden="true">↗</span>
                     </button>
                 </form>
-                <router-link class="reader-create-button" :to="registerLocation">{{
+                <button v-if="embedded" class="reader-create-button" type="button" :disabled="busy" @click="$emit('switch-form')">{{ copy.createAccount }}</button>
+                <router-link v-else class="reader-create-button" :to="registerLocation">{{
                     copy.createAccount
                 }}</router-link>
             </div>

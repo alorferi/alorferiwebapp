@@ -43,7 +43,7 @@ export default {
     computed: { copy() { return editorText[this.$i18n.locale] || editorText.en; } },
     mounted() { if (this.edit) this.load(); },
     methods: {
-        cancel() { this.$router.push(this.edit ? { name: 'library-show', params: { id: this.$route.params.id } } : { name: 'my-libraries' }); },
+        cancel() { this.$router.push(this.edit ? this.profilePath({ ...this.form, id: this.$route.params.id }, true) : { name: 'my-libraries' }); },
         updateContacts(record) { for (const key of ['email', 'mobile', 'email_verified_at', 'mobile_verified_at']) if (key in record) this.form[key] = record[key]; },
         async load() {
             this.loading = true; this.loadError = false;
@@ -70,7 +70,7 @@ export default {
                 if (this.componentLeaving) return;
                 const resource = response.data.data, id = this.edit ? this.$route.params.id : resource && (resource.attributes || resource).id || resource;
                 this.markSaved();
-                await this.$router.push({ name: 'library-show', params: { id } });
+                await this.$router.push(this.profilePath({ ...this.form, ...(resource?.attributes || resource), id }, true));
             } catch (error) {
                 this.errors = error.response?.data?.errors || {}; this.errorMessage = error.response?.data?.message || ''; this.saveError = true;
                 this.$nextTick(() => this.$refs.errorSummary?.focus());

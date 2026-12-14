@@ -4,7 +4,7 @@
             <HomeNav :menu-open="menuOpen" @menu="menuOpen = !menuOpen" />
         </nav>
         <nav v-else class="flex min-h-[56px] items-center px-4 py-2 fixed inset-x-0 top-0 z-50 app-navbar">
-            <div class="app-container"><GuestNav /></div>
+            <div class="app-container"><GuestNav @authenticate="openProfileAuth" /></div>
         </nav>
         <a v-if="isLoggedIn" class="social-skip" href="#social-main">{{ $t("social.skip") }} ↓</a>
         <div class="app-content" :class="isLoggedIn ? 'social-app-content' : 'app-container mt-[70px]'">
@@ -23,12 +23,23 @@
                             ><i class="fas fa-plus" aria-hidden="true"></i>{{ $t("social.createLibrary") }}</router-link
                         >
                     </PageHeading>
-                    <router-view :key="$route.path" />
+                    <router-view v-if="!($route.meta.publicProfile && $stores.user.activeUser?.requires_email_verification)" :key="$route.path" />
                     <BottomBar v-if="$route.name !== 'home'" compact />
                 </main>
             </div>
+            <PublicProfile v-else-if="!isLoggedIn && $route.meta.publicProfile" :key="$route.path" @authenticate="openProfileAuth" />
             <div v-else><router-view /></div>
-            <BottomBar v-if="!isLoggedIn" />
+            <UiModal
+                v-if="!isLoggedIn && $route.meta.publicProfile"
+                :model-value="!!profileAuth"
+                :title="$t(profileAuth === 'register' ? 'sign_up' : 'login')"
+                centered hide-footer
+                @update:model-value="profileAuth = null"
+            >
+                <Welcome v-if="profileAuth === 'login'" embedded :target-tab="profileTab" @switch-form="profileAuth = 'register'" />
+                <Register v-else-if="profileAuth === 'register'" embedded :target-tab="profileTab" @switch-form="profileAuth = 'login'" />
+            </UiModal>
+            <BottomBar v-if="!isLoggedIn" :compact="!!$route.meta.publicProfile" />
         </div>
         <nav v-if="isLoggedIn && $route.name !== 'verify-email'" class="social-bottom-nav" :aria-label="$t('social.navigation')">
             <router-link
@@ -46,6 +57,8 @@
     </div>
 </template>
 <script>
+import { defineAsyncComponent } from "vue";
+import Welcome from "@/views/welcome/Welcome.vue";
 import GuestNav from "@/views/navbars/GuestNav";
 import HomeNav from "@/views/navbars/HomeNav";
 import BottomBar from "@/views/navbars/BottomBar";
@@ -54,6 +67,9 @@ import PageHeading from "@/components/social/PageHeading";
 export default {
   name: "App",
   components: {
+    PublicProfile: defineAsyncComponent(() => import("@/components/social/PublicProfile.vue")),
+    Register: defineAsyncComponent(() => import("@/views/auth/Register.vue")),
+    Welcome,
     GuestNav,
     HomeNav,
     BottomBar,
@@ -62,6 +78,8 @@ export default {
   },
   data() {
     return {
+      profileAuth: null,
+      profileTab: null,
       menuOpen: false,
       typing: false
     };
@@ -118,12 +136,15 @@ export default {
       }
     },
     $route(to, from) {
+      this.profileAuth = null;
       this.menuOpen = false;
       this.typing = false;
-      this.$stores.pageTitle.setPageTitle(to.meta.title || "Alor Feri");
+      if (to.path !== from.path) this.$stores.pageTitle.profileKind = null;
+      if (to.path !== from.path) this.$stores.pageTitle.setPageTitle(to.meta.title || "Alor Feri");
       if (to.path !== from.path) this.$nextTick(() => window.scrollTo(0, 0));
     },
     isLoggedIn(value) {
+      this.profileAuth = null;
       if (!value) {
         this.menuOpen = false;
         this.typing = false;
@@ -131,7 +152,12 @@ export default {
     }
   },
   methods: {
+    openProfileAuth(mode, tab = null) {
+      this.profileTab = tab;
+      this.profileAuth = mode;
+    },
     bottomActive(name) {
+      if (this.$route.name === "unique-name") return name === this.$stores.pageTitle.profileKind;
       if (name === "libraries") return this.$route.path.startsWith("/librar");
       if (name === "users") return this.$route.path.startsWith("/users");
       return this.$route.name === name;

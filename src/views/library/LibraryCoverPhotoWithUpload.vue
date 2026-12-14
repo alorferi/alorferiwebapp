@@ -1,37 +1,31 @@
 <template>
-    <div>
-        <div
-            class="social-cover flex p-3"
-            :style="{
-                'background-image': 'url(' + this.coverUrl + ')',
-                'background-size': 'cover',
-            }"
+    <ProfileCover library :src="coverUrl">
+        <button
+            type="button"
+            :aria-label="$t('social.changeLibraryCover')"
+            class="profile-change-cover"
+            v-if="this.hasMemberPermission('library_edit')"
+            @click="showUploadLibraryCoverModal = !showUploadLibraryCoverModal"
         >
-            <button
-                type="button"
-                :aria-label="$t('social.changeLibraryCover')"
-                class="ui-button ui-button-light ml-auto mt-auto"
-                v-if="this.hasMemberPermission('library_edit')"
-                @click="showUploadLibraryCoverModal = !showUploadLibraryCoverModal"
-            >
-                <i class="fa fa-camera"></i>
-            </button>
+            <i class="fa fa-camera"></i>
+        </button>
 
-            <UploadLibraryCoverModal
-                :show="showUploadLibraryCoverModal"
-                @updateVisibleState="showUploadLibraryCoverModal = $event"
-                :library="library"
-            />
-        </div>
-    </div>
+        <UploadLibraryCoverModal
+            :show="showUploadLibraryCoverModal"
+            @updateVisibleState="showUploadLibraryCoverModal = $event"
+            :library="library"
+        />
+    </ProfileCover>
 </template>
 
 <script>
+import ProfileCover from "@/components/profile/ProfileCover.vue";
 import UploadLibraryCoverModal from "@/views/library/UploadLibraryCoverModal";
 export default {
   name: "LibraryCoverPhotoWithUpload",
   props: ["user", "library"],
   components: {
+    ProfileCover,
     UploadLibraryCoverModal
   },
   async mounted() {},

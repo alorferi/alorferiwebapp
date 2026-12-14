@@ -1,5 +1,6 @@
 <template>
-    <div class="reader-welcome reader-page reader-auth-layout" :class="mode === 'login' ? 'reader-home' : 'reader-register-page'">
+    <div v-if="embedded" class="reader-embedded"><slot /></div>
+    <div v-else class="reader-welcome reader-page reader-auth-layout" :class="mode === 'login' ? 'reader-home' : 'reader-register-page'">
         <a class="reader-skip" href="#reader-auth">{{ mode === 'login' ? copy.skip : copy.skipSignup }}</a>
         <header class="reader-header reader-container">
             <router-link class="reader-brand" :to="homeLocation" :aria-label="copy.homeLabel">
@@ -106,6 +107,7 @@ export default {
     components: { GooglePlayLink },
     emits: ["language-change", "navigate"],
     props: {
+        embedded: Boolean,
         mode: { type: String, required: true, validator: value => ["login", "register"].includes(value) },
         copy: { type: Object, required: true },
         language: { type: String, required: true },

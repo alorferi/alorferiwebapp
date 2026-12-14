@@ -1,16 +1,16 @@
 <template>
     <article class="ui-card social-post">
         <header class="social-post-header">
-            <router-link :to="{ name: 'users.show', params: { user_id: post.user.id } }"
+            <router-link :to="profilePath(post.user)"
                 ><UserPhoto :user="post.user" size="40"
             /></router-link>
             <div class="social-post-author">
-                <router-link :to="{ name: 'users.show', params: { user_id: post.user.id } }"
+                <router-link :to="profilePath(post.user)"
                     >{{ post.user.first_name }} {{ post.user.surname }}</router-link
                 >
                 <template v-if="post.postable_type === 'App\\Models\\Library' && post.postable">
                     ·
-                    <router-link :to="{ name: 'library-show', params: { id: post.postable.id } }">{{
+                    <router-link :to="profilePath(post.postable, true)">{{
                         post.postable.name
                     }}</router-link></template
                 >

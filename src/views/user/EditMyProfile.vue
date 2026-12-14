@@ -1,6 +1,6 @@
 <template>
     <div class="edit-page">
-        <header class="edit-heading"><router-link class="edit-back" :to="{ name: 'users.me' }"><span aria-hidden="true">←</span>{{ copy.back }}</router-link><p class="edit-eyebrow">{{ copy.account }}</p><h1>{{ copy.profileTitle }}</h1><p>{{ copy.profileDescription }}</p></header>
+        <header class="edit-heading"><router-link class="edit-back" :to="profileDestination"><span aria-hidden="true">←</span>{{ copy.back }}</router-link><p class="edit-eyebrow">{{ copy.account }}</p><h1>{{ copy.profileTitle }}</h1><p>{{ copy.profileDescription }}</p></header>
         <div v-if="saveError" ref="errorSummary" role="alert" tabindex="-1" class="edit-error-summary"><strong>{{ copy.errorTitle }}</strong><p>{{ errorMessage || copy.error }}</p><ul v-if="Object.keys(errors).length"><li v-for="(messages, key) in errors" :key="key"><a :href="'#' + key">{{ messages.join(' ') }}</a></li></ul></div>
         <div class="edit-grid">
             <form id="profile-edit-form" ref="editForm" class="edit-main" :aria-busy="saving" @submit.prevent="submitForm" @input="markDirty" @change="markDirty">
@@ -17,10 +17,11 @@
             </form>
             <aside class="edit-aside"><EditSection id="profile-contacts" :title="copy.contacts" :description="copy.contactHint"><ContactEditor :disabled="saving" channel="email" :initial-value="$stores.user.activeUser?.email || ''" :initial-verified="Boolean($stores.user.activeUser?.email_verified_at)" /><ContactEditor :disabled="saving" channel="mobile" :initial-value="$stores.user.activeUser?.mobile || ''" :initial-verified="Boolean($stores.user.activeUser?.mobile_verified_at)" /></EditSection><div class="edit-note"><span aria-hidden="true">✓</span><p>{{ copy.contactNote }}</p></div></aside>
         </div>
-        <EditActions form-id="profile-edit-form" :dirty="dirty" :saving="saving" @cancel="$router.push({ name: 'users.me' })" />
+        <EditActions form-id="profile-edit-form" :dirty="dirty" :saving="saving" @cancel="$router.push(profileDestination)" />
     </div>
 </template>
 <script>
+import { myProfilePath } from '@/profileLinks';
 import { getCurrentInstance } from 'vue';
 import ContactEditor from '@/components/ContactEditor.vue';
 import EditSection from '@/components/EditSection.vue';
@@ -37,7 +38,7 @@ export default {
         const user = this.$stores.user.activeUser;
         return { userData: { first_name: user.first_name || '', surname: user.surname || '', nickname: user.nickname || '', intro: user.intro || '', address: user.address || '', dob: user.dob ? user.dob.slice(0, 10) : '', gender: user.gender || '' }, errors: {}, saving: false, saveError: false, errorMessage: '' };
     },
-    computed: { copy() { return editorText[this.$i18n.locale] || editorText.en; } },
+    computed: { profileDestination() { return myProfilePath(this.$stores.user.activeUser); }, copy() { return editorText[this.$i18n.locale] || editorText.en; } },
     methods: {
         async submitForm() {
             if (this.saving) return;
@@ -45,7 +46,7 @@ export default {
             try {
                 await this.$stores.user.updateMe({ formData: { ...this.userData } });
                 this.markSaved();
-                if (!this.componentLeaving) await this.$router.push({ name: 'users.me' });
+                if (!this.componentLeaving) await this.$router.push(this.profileDestination);
             } catch (error) {
                 this.errors = error.response?.data?.errors || {}; this.errorMessage = error.response?.data?.message || ''; this.saveError = true;
                 this.$nextTick(() => this.$refs.errorSummary?.focus());

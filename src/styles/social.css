@@ -477,71 +477,6 @@
     padding: 8px 20px;
     margin: 0;
 }
-.social-cover {
-    height: clamp(160px, 22vw, 300px);
-    border-radius: 18px 18px 0 0;
-    background-color: #dce5d3;
-    background-position: center;
-    border: 1px solid #dbe1d8;
-}
-.social-identity-card {
-    border-radius: 0 0 18px 18px;
-    border-top: 0;
-    margin-bottom: 20px;
-}
-.social-identity {
-    display: flex;
-    gap: 20px;
-    align-items: flex-start;
-    padding: 20px;
-}
-.social-identity > div {
-    min-width: 0;
-}
-.social-identity h2,
-.social-identity h3 {
-    margin: 0 0 6px;
-    font-size: clamp(24px, 3vw, 34px);
-    line-height: 1.3;
-    color: #243e31;
-    font-weight: 650;
-}
-.social-identity h5 {
-    font-size: 14px;
-    line-height: 1.6;
-    font-weight: 400;
-    color: #65716a;
-}
-.social-identity-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-}
-.social-avatar-edit {
-    position: relative;
-    flex-shrink: 0;
-}
-.social-avatar-edit > button {
-    position: absolute;
-    bottom: -2px;
-    right: -4px;
-    min-height: 36px;
-    width: 36px;
-    padding: 5px;
-    border-radius: 50%;
-}
-.social-profile-tabs {
-    padding: 0 20px;
-}
-.social-profile-tabs .ui-tabs {
-    gap: 4px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-}
-.social-profile-tabs .ui-nav-link {
-    white-space: nowrap;
-}
 .social-detail-card {
     padding: 24px;
 }
@@ -729,17 +664,6 @@
     .social-discovery-grid {
         gap: 16px;
     }
-    .social-identity {
-        flex-wrap: wrap;
-        gap: 12px;
-        padding: 16px;
-    }
-    .social-identity .social-identity-info {
-        flex-basis: 100%;
-    }
-    .social-profile-tabs {
-        padding: 0 12px;
-    }
     .social-detail-card {
         padding: 16px;
     }
@@ -795,18 +719,6 @@
     display: inline-flex;
     flex-shrink: 0;
     vertical-align: middle;
-}
-.social-library-qr {
-    margin-left: auto;
-    flex-shrink: 0;
-}
-@media (max-width: 767px) {
-    .social-library-qr {
-        display: none;
-    }
-    .social-identity .social-identity-actions {
-        gap: 4px;
-    }
 }
 .social-course-detail {
     overflow: hidden;

@@ -1,6 +1,7 @@
 <template>
     <ReaderAuthLayout
         mode="register"
+        :embedded="embedded"
         :copy="copy"
         :language="language"
         :home-location="homeLocation"
@@ -48,7 +49,8 @@
                     <button v-if="verifying && !accountCreated" class="reader-edit-details reader-text-button" type="button" :disabled="busy" @click="editDetails">{{ copy.editDetails }}</button>
                     <p v-if="!verifying && !accountCreated" class="reader-privacy-note">{{ copy.privacyIntro }} <a :href="$router.resolve({ name: 'privacy-policy' }).href" target="_blank" rel="noopener noreferrer">{{ copy.privacyLink }}</a></p>
                 </form>
-                <p class="reader-account-link"><router-link class="reader-create-button" :to="homeLocation">{{ copy.existingAccount }}</router-link></p>
+                <p class="reader-account-link"><button v-if="embedded" class="reader-create-button" type="button" :disabled="busy" @click="$emit('switch-form')">{{ copy.existingAccount }}</button>
+                <router-link v-else class="reader-create-button" :to="homeLocation">{{ copy.existingAccount }}</router-link></p>
             </div>
         </section>
     </ReaderAuthLayout>
@@ -138,7 +140,7 @@ export default {
       }, 1000);
       this.$nextTick(() => {
         if (this._readerLeaving) return;
-        const input = this.$el.querySelector('#reader-signup-code');
+        const input = this.$refs.authForm.querySelector('#reader-signup-code');
         if (input) input.focus();
       });
     },

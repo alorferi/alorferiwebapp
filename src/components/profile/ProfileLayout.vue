@@ -1,0 +1,124 @@
+<template>
+    <div class="profile-page" :class="{ 'profile-public': guest, 'profile-library': library }">
+        <article class="profile-header">
+            <slot name="cover">
+                <ProfileCover :src="library ? record.cover_url : null" :library="library" guest @authenticate="login()" />
+            </slot>
+            <div class="profile-identity social-identity">
+                <div class="profile-avatar-frame">
+                    <slot name="avatar">
+                        <button type="button" class="profile-avatar" @click="login()">
+                            <img :src="failed ? brand : record.image_url" :alt="title" @error="failed = true" />
+                        </button>
+                    </slot>
+                </div>
+                <div class="profile-name">
+                    <h1>{{ title }} <i v-if="library && !guest && record.is_verified" class="fas fa-circle-check" role="img" :aria-label="$t('profilePage.verified')" :title="$t('profilePage.verified')" /></h1>
+                    <p v-if="library && record.tagline">{{ record.tagline }}</p>
+                    <p v-if="address" class="profile-location"><i class="fas fa-location-dot" aria-hidden="true" />{{ address }}</p>
+                    <p v-if="handle" class="profile-handle">@{{ handle }}</p>
+                </div>
+                <div v-if="library || !guest" class="profile-stats">
+                    <button v-for="stat in statistics" :key="stat.key" type="button" @click="stat.open">
+                        <strong>{{ number(stat.value) }}</strong>{{ $t("social." + stat.key) }}
+                    </button>
+                </div>
+                <ProfileActions :record="record" :library="library" :owner="owner" :title="title" :guest="guest"
+                    :member="member" :pending="pending" :manager="manager"
+                    @books="select('books', true)" @about="select('about')" @login="login()"
+                    @join="$emit('join')" @followers="followers" @report="$emit('report')" @block="$emit('block')" />
+            </div>
+        </article>
+        <nav class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
+            <button v-for="tab in tabs" :key="tab" type="button" class="ui-nav-link" :data-tab="tab"
+                :aria-current="!guest && active === tab ? 'page' : undefined" @click="select(tab)">
+                <i :class="'fas fa-' + icons[tab]" aria-hidden="true" />
+                {{ $t(tab === 'posts' ? 'preview.posts' : 'social.' + tab) }}
+            </button>
+        </nav>
+        <section v-if="guest" class="profile-invite">
+            <span class="profile-lock"><i class="fas fa-lock" aria-hidden="true" /></span>
+            <h2>{{ $t(library ? "preview.library" : "preview.reader") }}</h2>
+            <div>
+                <button type="button" class="profile-action profile-primary" @click="login()">{{ $t("login") }}</button>
+                <button type="button" class="profile-action" @click="$emit('authenticate', 'register')">{{ $t("create_new_account") }}</button>
+            </div>
+        </section>
+        <div v-else ref="content" class="profile-content">
+            <div v-if="active === 'posts'" class="profile-timeline">
+                <aside><slot name="summary" :open-about="() => select('about')" /></aside>
+                <div class="profile-posts"><slot name="posts" /></div>
+            </div>
+            <slot v-else :name="active" />
+        </div>
+    </div>
+</template>
+<script>
+import ProfileCover from "./ProfileCover.vue";
+import ProfileActions from "./ProfileActions.vue";
+import { addressText } from "@/views/library/aboutPresentation";
+import brand from "@/assets/images/defaults/alorferi_logo_brand.png";
+import "@/styles/profile.css";
+
+export default {
+    components: { ProfileCover, ProfileActions },
+    props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
+    emits: ["authenticate", "join", "followers", "following", "report", "block"],
+    data: () => ({ brand, failed: false, icons: { posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
+    computed: {
+        title() {
+            return this.library || this.guest ? this.record.name : [this.record.first_name, this.record.surname].filter(Boolean).join(" ");
+        },
+        handle() {
+            const name = this.record.public_username;
+            return !this.library && !this.guest && /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]{0,99}$/u.test(name || "") && /\p{L}/u.test(name) ? name : "";
+        },
+        address() {
+            if (!this.library || this.guest || !this.record.address) return "";
+            const { village, police_station, district } = this.record.address;
+            return addressText({ village: village || police_station?.name, district });
+        },
+        tabs() { return this.library ? ["posts", "books", "members", "about"] : ["posts", "about"]; },
+        active() { return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : "posts"; },
+        statistics() {
+            const stats = [];
+            if (this.library) {
+                stats.push({ key: "books", value: this.record.total_books, open: () => this.select("books") });
+                if (!this.guest) stats.push({ key: "members", value: this.record.total_members, open: () => this.select("members") });
+            }
+            if (!this.guest) {
+                stats.push({ key: "followers", value: this.$stores.follower.followersResponse.meta?.total, open: this.followers });
+                if (!this.library) stats.push({ key: "following", value: this.$stores.userFollowing.userFollowingsResponse.meta?.total, open: () => this.$emit("following") });
+            }
+            return stats;
+        }
+    },
+    mounted() {
+        this.$stores.pageTitle.profileKind = this.library ? "libraries" : "users";
+        this.$stores.pageTitle.setPageTitle(this.title);
+        if (!this.guest && this.active !== "posts") this.reveal(this.active === "books");
+    },
+    methods: {
+        number(value) { return value == null ? "—" : new Intl.NumberFormat(this.$i18n.locale).format(value); },
+        followers() { if (this.guest) this.login(); else this.$emit("followers"); },
+        login(tab) { this.$emit("authenticate", "login", tab); },
+        async reveal(focus) {
+            await this.$nextTick();
+            const panel = this.$refs.content;
+            if (!panel) return;
+            if (focus) panel.querySelector("input[type=search]")?.focus({ preventScroll: true });
+            if (panel.getBoundingClientRect().top > window.innerHeight * 0.52 || panel.getBoundingClientRect().top < 104) {
+                panel.scrollIntoView({ block: "start" });
+            }
+        },
+        async select(tab, focus = false) {
+            if (this.guest) return this.login(tab);
+            if (this.active !== tab) {
+                const query = { ...this.$route.query, tab: tab === "posts" ? undefined : tab };
+                await this.$router.replace({ path: this.$route.path, query });
+            }
+            this.reveal(focus);
+        }
+    }
+};
+</script>

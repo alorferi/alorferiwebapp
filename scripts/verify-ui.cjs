@@ -256,8 +256,28 @@ async function main() {
                         authorization: header("authorization"),
                     });
                     if (request.method === "OPTIONS") return await replyApi(requestId, 204, null);
+                    if (pathname.startsWith("/api/public/")) {
+                        const library = ["/api/public/profiles/old-library", "/api/public/profiles/cleanup-fixture-library", "/api/public/libraries/" + fixtureLibrary.id].includes(pathname);
+                        const reader = ["/api/public/profiles/test.reader", "/api/public/users/" + fixtureReader.id].includes(pathname);
+                        if (!library && !reader) return await replyApi(requestId, 404, { message: "Profile unavailable" });
+                        const { id, name } = library ? fixtureLibrary : fixtureReader;
+                        return await replyApi(requestId, 200, { data: {
+                            type: library ? "Library" : "User",
+                            attributes: { id, name, ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }), image_url: "/favicon.ico", ...(library ? { total_books: 103, tagline: "Read together" } : {}) }
+                        } });
+                    }
                     if (request.method === "GET" && pathname === "/api/searches/cleanup-fixture-library")
-                        return await replyApi(requestId, 200, { data: { attributes: fixtureLibrary } });
+                        return await replyApi(requestId, 200, { data: { type: "Library", attributes: { ...fixtureLibrary, ...(scenario.aliases && { public_username: "cleanup-fixture-library" }) } } });
+                    if (pathname === "/api/searches/test.reader" && new URL(request.url).searchParams.get("include_users") === "1")
+                        return await replyApi(requestId, 200, { data: { type: "User", attributes: fixtureReader } });
+                    if (scenario.verify && pathname === "/api/auth/me")
+                        return await replyApi(requestId, 200, { data: { attributes: { ...user, email: "reader@example.test", requires_email_verification: true } } });
+                    if (scenario.verify && pathname === "/api/auth/email-verification/send")
+                        return await replyApi(requestId, 200, { data: { challenge_id: "fixture", resend_after_in_seconds: 60, otc_expired_after_in_seconds: 120 } });
+                    if (scenario.verify && pathname === "/api/auth/email-verification/verify") {
+                        scenario.verify = false;
+                        return await replyApi(requestId, 200, { data: { attributes: user } });
+                    }
                     if (scenario.social) {
                         const config = scenario.social,
                             url = new URL(request.url);
@@ -523,8 +543,19 @@ async function main() {
                         return await replyApi(requestId, 200, { data: { attributes: fixtureLibrary } });
                     if (pathname === "/api/users/" + fixtureReader.id)
                         return await replyApi(requestId, 200, { data: { attributes: fixtureReader } });
-                    if (pathname.endsWith("/members/my-membership"))
+                    if (pathname.endsWith("/members/my-membership")) {
+                        if (scenario.membership === "visitor" || scenario.membership === "pending")
+                            return await replyApi(requestId, 404, {});
+                        const member = scenario.membership === "manager"
+                            ? { ...fixtureMember, roles: [{ permissions: [{ name: "library_edit" }] }] } : fixtureMember;
+                        return await replyApi(requestId, 200, { data: { attributes: member } });
+                    }
+                    if (pathname.endsWith("/member-requests/my-request") && scenario.membership === "pending")
                         return await replyApi(requestId, 200, { data: { attributes: fixtureMember } });
+                    if (pathname.endsWith("/books") && scenario.emptySearch && new URL(request.url).searchParams.get("term"))
+                        return await replyApi(requestId, 200, paginated([]));
+                    if (pathname.endsWith("/books") && scenario.failBooks)
+                        return await replyApi(requestId, 503, {});
                     if (pathname.endsWith("/member-requests/my-request") || pathname.endsWith("/following-by-me"))
                         return await replyApi(requestId, 200, { data: { attributes: null } });
                     if (pathname === "/api/libraries/" + fixtureLibrary.id + "/books")
@@ -733,6 +764,122 @@ async function main() {
             "separate signup page"
         );
     }
+    await check("guest previews are limited, dismissible and responsive on both kinds of URL", async () => {
+        await reset({}, "", "bn");
+        for (const route of ["/libraries/" + fixtureLibrary.id, "/users/" + fixtureReader.id, "/test.reader", "/cleanup-fixture-library"]) {
+            const library = route.includes("librar");
+            await resize(library ? 390 : 1200);
+            await navigate(base + route);
+            await waitFor("document.querySelector('.guest-profile h1')", "public profile");
+            assert.equal(await evaluate("document.querySelector('.guest-profile h1').innerText"), library ? fixtureLibrary.name : fixtureReader.name);
+            assert.equal(await evaluate("document.body.innerText.includes('১০৩')"), library);
+            assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+            if (route === "/cleanup-fixture-library") await screenshot("preview");
+            await evaluate("document.querySelector('.profile-avatar').click()");
+            await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "login dialog");
+            await press("Escape");
+            await waitFor("!document.querySelector('[role=dialog]')", "dismiss login");
+            assert.equal(await evaluate("location.pathname"), route);
+        }
+        assert(requests.slice(requestStart).every(r => r.path.startsWith("/api/public/") && !r.authorization));
+        await navigate(base + "/missing-reader");
+        await waitFor("document.querySelector('.guest-profile [role=alert]')", "unavailable profile");
+        assert(!await evaluate("document.querySelector('.guest-profile h1')"));
+    });
+    await check("current username replaces ID and historical links, preserving sections and QR targets", async () => {
+        await reset({ aliases: true });
+        for (const [source, target] of [["/old-library", "/cleanup-fixture-library"], ["/users/" + fixtureReader.id, "/test.reader"], ["/libraries/" + fixtureLibrary.id, "/cleanup-fixture-library"]]) {
+            await navigate(base + source + "?tab=about#section");
+            await waitFor("document.querySelector('.profile-share')", "username preview");
+            assert.equal(await evaluate("location.href"), base + target + "?tab=about#section");
+            await evaluate("document.querySelector('.profile-share').click()");
+            await waitFor("document.querySelector('.profile-sharing img')?.naturalWidth > 180", "username QR");
+            assert.equal(await evaluate("document.querySelector('#profile-public-link').value"), "https://alorferi.com" + target);
+            await press("Escape");
+            await waitFor("!document.querySelector('[role=dialog]')", "dismiss QR");
+        }
+        await evaluate("document.querySelector('.profile-priorities .profile-primary').click()");
+        await waitFor("document.querySelector('#reader-login-username')", "login with username");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.directory-row')", "username books");
+        assert.equal(await evaluate("location.pathname"), "/cleanup-fixture-library");
+        await evaluate("document.querySelector('.profile-share').click()");
+        await waitFor("document.querySelector('#profile-public-link')", "signed in share");
+        assert.equal(await evaluate("document.querySelector('#profile-public-link').value"), "https://alorferi.com" + "/cleanup-fixture-library");
+    });
+    await check("dialog login returns to the library without replaying follow", async () => {
+        await reset();
+        await navigate(base + "/cleanup-fixture-library?from=/courses");
+        await waitFor("document.querySelector('.guest-profile article .profile-follow')", "guest follow");
+        await evaluate("document.querySelector('.guest-profile article .profile-follow').click()");
+        await waitFor("document.querySelector('#reader-login-username')", "embedded login");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.social-identity') && !document.querySelector('[role=dialog]')", "authenticated library");
+        assert.equal(await evaluate("location.pathname"), "/cleanup-fixture-library");
+        assert(!requests.slice(requestStart).some(r => r.method === "POST" && r.path.includes("follow")));
+    });
+    await check("guest QR and book search preserve the profile through login and retry", async () => {
+        await reset({ membership: "visitor", failBooks: true, emptySearch: true });
+        await resize(320, 760);
+        await navigate(base + "/cleanup-fixture-library");
+        await waitFor("document.querySelector('.profile-share')", "public share");
+        await evaluate("document.querySelector('.profile-share').click()");
+        await waitFor("document.querySelector('.profile-sharing img')?.naturalWidth > 180", "QR code");
+        assert.equal(await evaluate("document.querySelector('#profile-public-link').value"), "https://alorferi.com" + "/libraries/" + fixtureLibrary.id);
+        await press("Escape");
+        await waitFor("!document.querySelector('[role=dialog]')", "dismiss QR");
+        await evaluate("document.querySelector('.profile-priorities .profile-primary').click()");
+        await waitFor("document.querySelector('#reader-login-username')", "login for books");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.profile-directory [role=alert]')", "failed book request");
+        assert(await evaluate("document.activeElement.matches('.profile-directory input')"));
+        assert(await evaluate("document.querySelector('.profile-secondary').innerText.trim()==='Join library'"));
+        assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+        scenario.failBooks = false;
+        await evaluate("document.querySelector('.profile-directory button').click()");
+        await waitFor("document.querySelector('.directory-row')", "book retry");
+        await evaluate("const q=document.querySelector('.profile-directory input');q.value='missing';q.dispatchEvent(new Event('input',{bubbles:true}))");
+        await waitFor("document.querySelector('.profile-directory .ui-empty-state')?.innerText.includes('No matches')", "empty results");
+        assert(!requests.slice(requestStart).some(r => r.method === "POST" && r.path.includes("member-requests")));
+        for (const membership of ["manager", "pending", "member"]) {
+            scenario.membership = membership;
+            await navigate(base + "/libraries/" + fixtureLibrary.id);
+            await waitFor("document.querySelector('.profile-priorities')", "library actions");
+            const actions = await evaluate("document.querySelector('.profile-priorities').innerText");
+            assert(actions.includes({ manager: "Edit library", pending: "Request sent", member: "Member" }[membership]), actions);
+            assert.equal(await evaluate("!!document.querySelector('.profile-change-cover')"), membership === "manager");
+        }
+        await navigate(base + "/users/me");
+        await waitFor("document.querySelector('.profile-change-cover')", "reader edit");
+        assert(!await evaluate("document.querySelector('.profile-follow')"));
+    });
+    await check("embedded signup, OTP and required email verification return to a reader alias", async () => {
+        await reset({ registration: "otc", verify: true });
+        await resize(375, 720);
+        await navigate(base + "/test.reader");
+        await waitFor("document.querySelector('.profile-avatar')", "guest reader");
+        await evaluate("document.querySelector('.profile-avatar').click()");
+        await waitFor("document.querySelector('.reader-create-button')", "switch to signup");
+        await evaluate("document.querySelector('.reader-create-button').click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-first-name')", "embedded signup");
+        await screenshot("signup-dialog");
+        await signupValues();
+        await submitSignup();
+        await waitFor("document.querySelector('#reader-signup-code')", "embedded OTP");
+        await setInputs({ "reader-signup-code": "012345" });
+        await submitSignup();
+        await waitFor("location.pathname === '/verify-email' && document.querySelector('form button:not(:disabled)')", "required email verification");
+        assert.equal(count("/api/searches/test.reader", "GET"), 0);
+        await evaluate("document.querySelector('form').requestSubmit()");
+        await waitFor("document.querySelector('[autocomplete=one-time-code]')", "email code");
+        await evaluate("(()=>{const field=document.querySelector('[autocomplete=one-time-code]');field.value='012345';field.dispatchEvent(new Event('input'));field.form.requestSubmit()})()");
+        await waitFor("location.pathname === '/test.reader' && document.querySelector('.social-identity')?.innerText.includes('Cleanup Reader')", "authenticated reader");
+        assert(!requests.slice(requestStart).some(r => r.path.includes("memberships")));
+        await resize(1200);
+    });
     if (!process.env.UI_SMOKE_ONLY) {
         await check("first visit defaults to Bangla and remembers an English selection", async () => {
             await reset({}, "", null);
@@ -1432,10 +1579,10 @@ async function main() {
         await scrollPosts();
         await waitFor("document.querySelector('.post-feed .ui-spinner')", "held profile page");
         await evaluate(
-            "window.scrollTo(0,0);[...document.querySelectorAll('.ui-tabs a')].find(a=>a.innerText==='About').click()"
+            "window.scrollTo(0,0);[...document.querySelectorAll('.profile-tabs button')].find(a=>a.innerText.trim()==='About').click()"
         );
         await waitFor("!document.querySelector('.post-feed')", "profile tab closed");
-        await evaluate("[...document.querySelectorAll('.ui-tabs a')].find(a=>a.innerText==='Timeline').click()");
+        await evaluate("[...document.querySelectorAll('.profile-tabs button')].find(a=>a.innerText.trim()==='Posts').click()");
         await waitPosts(2);
         await releasePostPage();
         assert.deepEqual(await postIds(), userIds);
@@ -1544,7 +1691,7 @@ async function main() {
         "window.__ALORFERI_TEST__.components()";
     async function clickTab(prefix) {
         await evaluate(
-            `(() => {const a=[...document.querySelectorAll('.ui-tabs .ui-nav-link')].find(a=>a.innerText.startsWith(${JSON.stringify(
+            `(() => {const a=[...document.querySelectorAll('.ui-tabs .ui-nav-link')].find(a=>a.innerText.trim().startsWith(${JSON.stringify(
                 prefix
             )}));if(!a)throw Error('Missing tab');a.click();})()`
         );
@@ -1580,7 +1727,7 @@ async function main() {
             "document.body.innerText.includes('A library kept working after unused-file cleanup.')",
             "library about tab"
         );
-        await clickTab("Timeline");
+        await clickTab("Posts");
         await waitFor("document.body.innerText.includes('No discussion found.')", "return library timeline");
     });
     await check("dynamic profile tabs and library/user search list components remain available", async () => {
@@ -1591,7 +1738,7 @@ async function main() {
         );
         await clickTab("About");
         await waitFor(tree + ".some(v=>v.$options.name==='UserAbout')", "profile about component");
-        await clickTab("Timeline");
+        await clickTab("Posts");
         await waitFor("document.body.innerText.includes('No available posts.')", "return profile timeline");
         await navigate(base + "/libraries");
         await waitFor("document.body.innerText.includes('Cleanup Fixture Library')", "dynamic library search row");
@@ -2120,26 +2267,26 @@ async function main() {
         scenario.social = { followFailRemaining: 1 };
         await spaTo("/users/" + fixtureReader.id, "/api/users/" + fixtureReader.id + "/posts");
         await waitFor(
-            "document.querySelector('.social-identity-actions .ui-button-primary')?.disabled===false",
+            "document.querySelector('.social-identity-actions .profile-follow')?.disabled===false",
             "follow available"
         );
-        await evaluate("document.querySelector('.social-identity-actions .ui-button-primary').click()");
+        await evaluate("document.querySelector('.social-identity-actions .profile-follow').click()");
         await waitFor("document.querySelector('.social-identity-actions [role=alert]')", "follow failure");
         scenario.social.holdFollow = true;
         await evaluate(
-            "document.querySelector('.social-identity-actions .ui-button-primary').click();document.querySelector('.social-identity-actions .ui-button-primary').click()"
+            "document.querySelector('.social-identity-actions .profile-follow').click();document.querySelector('.social-identity-actions .profile-follow').click()"
         );
         for (let n = 0; n < 50 && !heldSocial.length; n++) await delay(20);
-        assert(await evaluate("document.querySelector('.social-identity-actions .ui-button-primary').disabled"));
+        assert(await evaluate("document.querySelector('.social-identity-actions .profile-follow').disabled"));
         await replyApi(heldSocial.shift().requestId, 200, { data: { attributes: { id: 991, user } } });
         await waitFor(
-            "document.querySelector('.social-identity-actions .ui-button-primary').textContent.includes('Following')",
+            "document.querySelector('.social-identity-actions .profile-follow').textContent.includes('Following')",
             "follow confirmed"
         );
         scenario.social.holdFollow = false;
-        await evaluate("document.querySelector('.social-identity-actions .ui-button-primary').click()");
+        await evaluate("document.querySelector('.social-identity-actions .profile-follow').click()");
         await waitFor(
-            "document.querySelector('.social-identity-actions .ui-button-primary').textContent.trim()==='Follow'",
+            "document.querySelector('.social-identity-actions .profile-follow').textContent.trim()==='Follow'",
             "unfollow confirmed"
         );
         await evaluate("void " + app + '.$router.push("/")');
@@ -2228,7 +2375,7 @@ async function main() {
             await waitFeed();
             await evaluate("void " + app + '.$router.push("/libraries/create")');
             await waitFor('document.querySelector("#name")', "create library form");
-            await evaluate('document.querySelector(".social-form-page button[type=submit]").click()');
+            await evaluate('document.querySelector(".edit-actions button[type=submit]").click()');
             assert(!requests.some((r) => r.path === "/api/libraries" && r.method === "POST"));
             const fields = {
                 name: "Reading Room",
@@ -2240,14 +2387,14 @@ async function main() {
             };
             await setInputs(fields);
             scenario.social.formFailRemaining = 1;
-            await evaluate('document.querySelector(".social-form-page button[type=submit]").click()');
-            await waitFor('document.querySelector(".social-form-page [role=alert]")', "library save failure");
+            await evaluate('document.querySelector(".edit-actions button[type=submit]").click()');
+            await waitFor('document.querySelector(".edit-page .edit-error-summary[role=alert]")', "library save failure");
             assert.equal(await evaluate('document.querySelector("#name").value'), fields.name);
             assert.equal(await evaluate('document.querySelector("#founded_at").value'), fields.founded_at);
             scenario.social.holdForm = true;
             const before = requests.filter((r) => r.path === "/api/libraries" && r.method === "POST").length;
             await evaluate(
-                'document.querySelector(".social-form-page button[type=submit]").click();document.querySelector(".social-form-page button[type=submit]").click()'
+                'document.querySelector(".edit-actions button[type=submit]").click();document.querySelector(".edit-actions button[type=submit]").click()'
             );
             for (let n = 0; n < 50 && !heldSocial.length; n++) await delay(20);
             assert.equal(requests.filter((r) => r.path === "/api/libraries" && r.method === "POST").length, before + 1);
@@ -2268,31 +2415,33 @@ async function main() {
             );
             scenario.social.formLoadFailRemaining = 1;
             await evaluate("void " + app + '.$router.push("/libraries/' + fixtureLibrary.id + '/edit")');
-            await waitFor('document.querySelector(".social-form-page [role=alert]")', "edit library load failure");
-            await evaluate('document.querySelector(".social-form-page button").click()');
+            await waitFor('document.querySelector(".edit-page .edit-error-summary[role=alert]")', "edit library load failure");
+            await evaluate('document.querySelector(".edit-error-summary button").click()');
             await waitFor(
                 'document.querySelector("#name")?.value===' + JSON.stringify(fixtureLibrary.name),
                 "normalized library attributes"
             );
-            await setInputs({ mobile: fields.mobile });
-            await evaluate('document.querySelector(".social-form-page button[type=submit]").click()');
+            await setInputs({ name: "Updated Reading Room" });
+            await evaluate('document.querySelector(".edit-actions button[type=submit]").click()');
             await waitFor('document.querySelector(".social-identity")', "edited library destination");
             const update = requests
                 .filter((r) => r.path === "/api/libraries/" + fixtureLibrary.id && r.method === "PUT")
                 .pop();
             assert.equal(update.data.address.village, fixtureLibrary.address.village);
+            assert.equal(update.data.name, "Updated Reading Room");
+            assert(!("mobile" in update.data), "contact edits use the verification form");
             await evaluate("void " + app + '.$router.push("/users/edit-me")');
             await waitFor('document.querySelector("#surname")', "edit profile form");
             assert.equal(await evaluate('document.querySelector("#dob").value'), user.dob);
             assert.equal(await evaluate('document.querySelector("input[name=gender]:checked").value'), user.gender);
             await setInputs({ surname: "Booklover" });
             scenario.social.formFailRemaining = 1;
-            await evaluate('document.querySelector(".social-form-page button[type=submit]").click()');
-            await waitFor('document.querySelector(".social-form-page [role=alert]")', "profile save failure");
+            await evaluate('document.querySelector(".edit-actions button[type=submit]").click()');
+            await waitFor('document.querySelector(".edit-page .edit-error-summary[role=alert]")', "profile save failure");
             assert.equal(await evaluate('document.querySelector("#surname").value'), "Booklover");
             scenario.social.holdForm = true;
             await evaluate(
-                'document.querySelector(".social-form-page button[type=submit]").click();document.querySelector(".social-form-page button[type=submit]").click()'
+                'document.querySelector(".edit-actions button[type=submit]").click();document.querySelector(".edit-actions button[type=submit]").click()'
             );
             for (let n = 0; n < 50 && !heldSocial.length; n++) await delay(20);
             held = heldSocial.shift();
@@ -2449,37 +2598,37 @@ async function main() {
         await send("Emulation.setFocusEmulationEnabled", { enabled: true });
         await evaluate("document.querySelector('.ui-field').focus()");
         await waitFor(
-            "getComputedStyle(document.querySelector('.ui-field')).borderTopColor === 'rgb(23, 75, 58)'",
+            "getComputedStyle(document.querySelector('.ui-field')).outlineColor.startsWith('rgba(33, 92, 73,') && getComputedStyle(document.querySelector('.ui-field')).outlineWidth === '3px'",
             "green field focus"
         );
         await evaluate("document.querySelector('.ui-field').setAttribute('aria-invalid','true')");
         await waitFor(
-            "getComputedStyle(document.querySelector('.ui-field')).borderTopColor === 'rgb(173, 52, 44)'",
+            "getComputedStyle(document.querySelector('.ui-field')).borderTopColor === 'rgb(184, 59, 59)'",
             "invalid field stays red"
         );
         await evaluate("document.querySelector('.ui-field').removeAttribute('aria-invalid')");
-        assert.equal(await evaluate("getComputedStyle(document.querySelector('.ui-field')).minHeight"), "44px");
+        assert.equal(await evaluate("getComputedStyle(document.querySelector('.ui-field')).minHeight"), "46px");
         assert.equal(
             await evaluate(
-                "getComputedStyle(document.querySelector('.social-form-page .ui-button-primary')).backgroundColor"
+                "getComputedStyle(document.querySelector('.edit-actions .edit-button-primary')).backgroundColor"
             ),
-            "rgb(23, 75, 58)"
+            "rgb(33, 92, 73)"
         );
-        const actionPoint = await pointerPosition(".social-form-page .ui-button-primary");
+        const actionPoint = await pointerPosition(".edit-actions .edit-button-primary");
         await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...actionPoint });
         await waitFor(
-            "getComputedStyle(document.querySelector('.social-form-page .ui-button-primary')).backgroundColor === 'rgb(16, 61, 46)'",
+            "getComputedStyle(document.querySelector('.edit-actions .edit-button-primary')).backgroundColor === 'rgb(22, 67, 50)'",
             "green button hover"
         );
         await evaluate(
-            "document.querySelector('.social-form-page .ui-button-primary').disabled=true;document.querySelector('.ui-field').disabled=true"
+            "document.querySelector('.edit-actions .edit-button-primary').disabled=true;document.querySelector('.edit-fieldset').disabled=true"
         );
         assert.equal(
-            await evaluate("getComputedStyle(document.querySelector('.social-form-page .ui-button-primary')).cursor"),
-            "default"
+            await evaluate("getComputedStyle(document.querySelector('.edit-actions .edit-button-primary')).cursor"),
+            "wait"
         );
         await waitFor(
-            "getComputedStyle(document.querySelector('.ui-field')).backgroundColor === 'rgb(242, 245, 239)'",
+            "document.querySelector('.ui-field').matches(':disabled') && getComputedStyle(document.querySelector('.edit-fieldset')).opacity === '0.7'",
             "muted disabled field"
         );
         await evaluate(app + ".$testStore.dispatch('setActiveLanguage','en');" + app + ".$i18n.locale='en'");

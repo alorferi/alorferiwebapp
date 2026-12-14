@@ -45,7 +45,8 @@ export default {
   methods: {
     active(link) {
       const name = this.$route.name;
-      if (link.route === "libraries") return ["libraries", "library-show", "library-edit", "library-create", "library-about", "unique-name"].includes(name);
+      if (name === "unique-name") return link.route === this.$stores.pageTitle.profileKind;
+      if (link.route === "libraries") return ["libraries", "library-show", "library-edit", "library-create", "library-about"].includes(name);
       if (link.route === "courses.index") return ["courses.index", "courses.show", "courses.apply"].includes(name);
       if (link.route === "users") return ["users", "users.show"].includes(name);
       return name === link.route;

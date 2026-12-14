@@ -3,10 +3,7 @@
         <div class="ui-card social-composer">
             <div class="social-composer-row">
                 <router-link
-                    :to="{
-                        name: 'users.show',
-                        params: { user_id: this.activeUser.id },
-                    }"
+                    :to="profilePath(activeUser)"
                 >
                     <UserPhoto :user="activeUser" size="32"> </UserPhoto>
                 </router-link>

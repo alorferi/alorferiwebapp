@@ -127,3 +127,7 @@ Library About groups identity/counts, introduction, verified contacts, visiting 
 Profile and library edit pages share green section cards, responsive fields, a persistent Save/Cancel area and a separate verified-contact panel. Draft guards protect reload/navigation, allow explicit discard, clear after restoring original values and do not block logout/session recovery. Loading/retry, validation focus and duplicate-submit states are explicit. New profile fields use the supported nickname/introduction/address API fields; library saves send editable fields only, with post code inside the flattened address resource.
 
 On 2026-12-11, 32 tests, lint and production build passed. Isolated Chrome checks covered both Bengali and English at 390px/1280px, OTP/error flows, unsaved guards, independent normal saves and preserved drafts. These browser checks used intercepted fixture APIs; no production writes or real delivery were used.
+
+## Public profile links
+
+Guest library and reader previews use the Laravel public endpoints. Links and QR codes use the current public username when available. Older names and ID routes open the same profile and preserve the selected tab. Configure [origin previews on plssrv or the profile Worker](docs/profile-sharing.md) so the initial HTML includes metadata before JavaScript runs.

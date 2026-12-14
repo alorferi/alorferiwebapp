@@ -745,3 +745,16 @@
 .reader-account-link {
     margin: 0;
 }
+
+.reader-embedded .reader-card {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+}
+.reader-embedded .reader-card-intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}

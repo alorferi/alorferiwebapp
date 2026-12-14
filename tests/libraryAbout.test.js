@@ -20,9 +20,24 @@ describe('Library About', () => {
         expect(wrapper.get('a[href^="tel:"]').attributes('href')).toBe('tel:01712345678');
         expect(wrapper.get('a[href^="mailto:"]').attributes('href')).toBe('mailto:library%40example.test');
         expect(wrapper.get('a[href*="maps/search"]').attributes('rel')).toContain('noopener');
-        expect(wrapper.get('.library-about-stats dd').text()).toBe(locale === 'bn' ? '০' : '0');
+        expect(wrapper.find('.library-about-stats').exists()).toBe(false);
+        expect(wrapper.get('.library-about-facts dd').text()).toBe(locale === 'bn' ? '৩' : '3');
+        expect(wrapper.get('.library-about-qr').attributes('src')).toMatch(/^data:image/);
         expect(wrapper.text()).toContain('House, Village, Dhaka · 1207');
         expect(wrapper.find('h1').exists()).toBe(false); // The surrounding library page already has its identity.
+    });
+    it.each(['bn', 'en'])('localizes zero book counts in the standalone header (%s)', async locale => {
+        const { wrapper } = screen({}, { locale, standalone: true });
+        await flushPromises();
+        expect(wrapper.get('.library-about-stats dd').text()).toBe(locale === 'bn' ? '০' : '0');
+    });
+    it('expands the QR code and hides sharing for restricted libraries', async () => {
+        const { wrapper } = screen();
+        await wrapper.get('.library-qr-toggle').trigger('click');
+        expect(wrapper.get('.library-about-qr').attributes('width')).toBe('294');
+        for (const key of ['locked_at', 'made_private_at']) {
+            expect(screen({ [key]: '2026-01-01' }).wrapper.find('#library-share-link').exists()).toBe(false);
+        }
     });
     it('keeps the full introduction available without executing HTML', async () => {
         const about = '<script>window.injected = true</script>\n' + 'Full introduction. '.repeat(100);

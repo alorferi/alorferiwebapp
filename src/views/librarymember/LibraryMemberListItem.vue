@@ -1,31 +1,23 @@
 <template>
-    <div>
-        <div class="ui-card mb-4">
-            <div class="p-5 flex items-center">
-                <LibraryMemberPhoto :member="item" size="64" />
-
-                <div class="ml-4 min-w-0">
-                    <div>{{ item.member_code }}</div>
-                    <h6>{{ item.first_name }} {{ item.surname }} {{ item.nickname }}</h6>
-                    <div>
-                        {{ $t("social.reading") }}: {{ item.total_reading_books }} · {{ $t("social.hasRead") }}:
-                        {{ item.total_has_read_books }}
-                    </div>
-                </div>
-            </div>
+    <article class="directory-row">
+        <UserPhoto :user="item" size="54" />
+        <div>
+            <h3>
+                <router-link v-if="item.user_id" :to="profilePath({ id: item.user_id, public_username: item.public_username })">{{ name }}</router-link>
+                <template v-else>{{ name }}</template>
+            </h3>
+            <small>{{ $t("profilePage.code") }} {{ item.member_code }}</small>
+            <p v-if="item.total_reading_books != null && item.total_has_read_books != null">
+                {{ $t("social.reading") }} {{ item.total_reading_books }} · {{ $t("social.hasRead") }} {{ item.total_has_read_books }}
+            </p>
         </div>
-    </div>
+    </article>
 </template>
-
 <script>
-// import LibraryLogo from "./LibraryLogo";
-import LibraryMemberPhoto from "../librarymember/LibraryMemberPhoto";
+import UserPhoto from "@/views/user/UserPhoto.vue";
 export default {
-  name: "LibraryMemberListItem",
-  props: ["item"],
-  components: {
-    LibraryMemberPhoto
-  },
-  methods: {}
+    components: { UserPhoto },
+    props: { item: Object },
+    computed: { name() { return [this.item.first_name, this.item.surname, this.item.nickname].filter(Boolean).join(" "); } }
 };
 </script>

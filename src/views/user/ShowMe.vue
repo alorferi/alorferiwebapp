@@ -11,6 +11,7 @@
     </section>
 </template>
 <script>
+import { canonicalProfile } from "@/profileLinks";
 import Loading from "@/components/Loading";
 import UserPager from "./UserPager";
 export default {
@@ -39,6 +40,9 @@ export default {
       this.error = false;
       try {
         await this.$stores.user.fetchMe();
+        if (this.componentLeaving) return;
+        const destination = canonicalProfile(this.$route, this.user);
+        if (destination) return await this.$router.replace(destination);
       } catch (error) {
         this.error = true;
       } finally {

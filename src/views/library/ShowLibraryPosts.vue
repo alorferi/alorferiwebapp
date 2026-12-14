@@ -1,5 +1,5 @@
 <template>
-    <PostFeed :source="'/api/libraries/' + library.id + '/posts'" />
+    <PostFeed :source="'/api/libraries/' + library.id + '/posts'" :empty-message="$t('profilePage.noDiscussions')" />
 </template>
 
 <script>

@@ -4,6 +4,7 @@ import axios from "@/api";
 import mixin from '../mixin';
 export const useLibraryMemberRequestStore = defineStore("libraryMemberRequest", {
   state: () => ({
+    activeRequest: 0,
     myLibraryMemberRequest: JSON.parse(localStorage.getItem("myLibraryMemberRequest") || null)
   }),
   getters: {},
@@ -12,37 +13,24 @@ export const useLibraryMemberRequestStore = defineStore("libraryMemberRequest", 
       const state = this;
       state.myLibraryMemberRequest = myLibraryMemberRequest;
     },
-    fetchMyLibraryMemberRequest(library_id) {
-      const appStores = useStores();
-      const endPoint = "/api/libraries/" + library_id + "/member-requests/my-request";
-      var url = mixin.methods.getApiUrl(endPoint);
-      var headers = mixin.methods.getHeaderWithAuthorizationBearerToken();
-      return new Promise((resolve, reject) => {
-        axios.get(url, headers).then(response => {
-          const libraryMember = response.data.data.attributes;
-          appStores.libraryMemberRequest.setMyLibraryMemberRequest(libraryMember);
-          resolve(response);
-        }).catch(err => {
-          appStores.libraryMemberRequest.setMyLibraryMemberRequest(null);
-          console.log("err:", err);
-          reject(err);
-        });
-      });
+    async fetchMyLibraryMemberRequest(library_id) {
+      const version = ++this.activeRequest;
+      const auth = useStores().auth;
+      const token = auth.access_token;
+      this.myLibraryMemberRequest = null;
+      const url = mixin.methods.getApiUrl("/api/libraries/" + library_id + "/member-requests/my-request");
+      const response = await axios.get(url, mixin.methods.getHeaderWithAuthorizationBearerToken());
+      if (this.activeRequest === version && auth.access_token === token) this.myLibraryMemberRequest = response.data.data.attributes;
+      return response;
     },
-    createLibraryMemberRequest(payload) {
-      const appStores = useStores();
-      var url = mixin.methods.getApiUrl("/api/libraries/" + payload.library_id + "/member-requests");
-      var headers = mixin.methods.getHeaderWithAuthorizationBearerToken();
-      return new Promise((resolve, reject) => {
-        axios.post(url, payload, headers).then(response => {
-          const myLibraryMemberRequest = response.data.data.attributes;
-          appStores.libraryMemberRequest.setMyLibraryMemberRequest(myLibraryMemberRequest);
-          resolve(response);
-        }).catch(err => {
-          console.log("err:", err);
-          reject(err);
-        });
-      });
+    async createLibraryMemberRequest(payload) {
+      const version = ++this.activeRequest;
+      const auth = useStores().auth;
+      const token = auth.access_token;
+      const url = mixin.methods.getApiUrl("/api/libraries/" + payload.library_id + "/member-requests");
+      const response = await axios.post(url, payload, mixin.methods.getHeaderWithAuthorizationBearerToken());
+      if (this.activeRequest === version && auth.access_token === token) this.setMyLibraryMemberRequest(response.data.data.attributes);
+      return response;
     }
   }
 });

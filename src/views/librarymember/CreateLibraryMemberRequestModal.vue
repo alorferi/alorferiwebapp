@@ -2,59 +2,23 @@
     <div>
         <UiModal
             :busy="is_loading"
-            ref="modal"
-            title="Send member request"
+            :title="$t('social.memberRequest')"
             @opened="initModal"
-            @closed="hideModal"
-            ok-title="Send"
-            cancel-title="Cancel"
+            :ok-title="$t('profilePage.send')"
             v-model="showMemberRequestModalLocal"
-            :hide-header="hideHeader"
             @confirm="handleOk"
-            @cancel="handleCancel"
+            @cancel="$emit('onClickCancel')"
             centered
             persistent
         >
-            <div class="mb-4 flex items-center justify-between">
-                <div class="flex">
-                    <div class="p-2">
-                        <LibraryLogo :library="library" size="48" />
-                    </div>
-
-                    <div class="grow p-2">
-                        <h4 class="text-success">{{ library.name }}</h4>
-
-                        <h6>
-                            <span v-if="library.address.house != null && library.address.house.length != 0">
-                                {{ library.address.house }},
-                            </span>
-
-                            <span v-if="library.address.village != null && library.address.village.length != 0">
-                                {{ library.address.village }},
-                            </span>
-
-                            <span v-if="library.address.police_station != null">
-                                {{ library.address.police_station.name }},
-                            </span>
-
-                            <span v-if="library.address.district != null">
-                                {{ library.address.district.name }}
-                            </span>
-
-                            <span v-if="library.address.post_code != null"> - {{ library.address.post_code }} </span>
-                        </h6>
-                    </div>
-                </div>
+            <div class="flex items-center gap-3 mb-4">
+                <LibraryLogo :library="library" size="48" />
+                <strong class="min-w-0 break-words">{{ library.name }}</strong>
             </div>
-
-            <div class="p-4 text-center text-success">
-                <h4 class="m-0 text-xl font-medium text-primary">সদস্য অনুরোধ পাঠান</h4>
-                <!-- <h6>Privacy Policy here</h6> -->
-                <br />
-                <input type="checkbox" id="iAgreeCheckbox" name="iAgreeCheckbox" @click="iAgree = !iAgree" />
-                &nbsp; &nbsp;
-                <label for="iAgreeCheckbox"> আমি এই পাঠাগারের শর্তাবলী মেনে সদস্য হতে রাজি।</label>
-            </div>
+            <label class="flex items-start gap-3 cursor-pointer" for="iAgreeCheckbox">
+                <input id="iAgreeCheckbox" v-model="iAgree" type="checkbox" class="mt-1 size-5 shrink-0" />
+                {{ $t("profilePage.consent") }}
+            </label>
             <p v-if="error_message" role="alert" class="mt-3 text-danger">{{ error_message }}</p>
         </UiModal>
     </div>
@@ -63,93 +27,41 @@
 <script>
 import LibraryLogo from "../library/LibraryLogo.vue";
 export default {
-  emits: ["onClickCancel", "onClickOk", "onUpdateVisibleState"],
-  name: "CreateLibraryMemberRequestModal",
-  props: ["showMemberRequestModal", "library"],
-  components: {
-    LibraryLogo
-  },
-  computed: {
-    showMemberRequestModalLocal: {
-      get: function () {
-        return this.showMemberRequestModal;
-      },
-      set: function (value) {
-        this.emitShowMemberRequestModal(value);
-      }
+    name: "CreateLibraryMemberRequestModal",
+    components: { LibraryLogo },
+    props: { showMemberRequestModal: Boolean, library: Object },
+    emits: ["onClickCancel", "onClickOk", "onUpdateVisibleState"],
+    data: () => ({ is_loading: false, iAgree: false, error_message: null }),
+    computed: {
+        showMemberRequestModalLocal: {
+            get() { return this.showMemberRequestModal; },
+            set(value) { this.$emit("onUpdateVisibleState", value); }
+        }
+    },
+    methods: {
+        initModal() {
+            this.iAgree = false;
+            this.error_message = null;
+        },
+        async handleOk() {
+            if (this.is_loading) return;
+            if (!this.iAgree) {
+                this.error_message = this.$t("profilePage.consentError");
+                return;
+            }
+            this.is_loading = true;
+            this.error_message = null;
+            try {
+                const store = this.$stores.libraryMemberRequest;
+                await store.createLibraryMemberRequest({ library_id: this.library.id });
+                this.$emit("onClickOk", store.myLibraryMemberRequest);
+                this.showMemberRequestModalLocal = false;
+            } catch (error) {
+                this.error_message = error.response?.data?.message || this.$t("social.requestError");
+            } finally {
+                this.is_loading = false;
+            }
+        }
     }
-  },
-  mounted: function () {},
-  data() {
-    return {
-      is_loading: false,
-      otCodeState: null,
-      hideHeader: true,
-      iAgree: false,
-      errors: null,
-      is_error: false,
-      error_message: null,
-      myLibraryMemberRequest: null
-    };
-  },
-  methods: {
-    emitOkClick: function () {
-      this.$emit("onClickOk", this.myLibraryMemberRequest);
-    },
-    emitCancelClick: function () {
-      this.$emit("onClickCancel");
-    },
-    emitShowMemberRequestModal: function (isShowModal) {
-      this.$emit("onUpdateVisibleState", isShowModal);
-    },
-    hideModal() {
-      this.otCodeState = null;
-      this.emitShowMemberRequestModal(false);
-    },
-    initModal() {
-      this.otCodeState = null;
-      this.iAgree = false;
-      this.error_message = null;
-    },
-    handleOk() {
-      const self = this;
-
-      // Prevent modal from closing
-      if (self.is_loading) return;
-      if (!self.iAgree) {
-        self.error_message = "Please accept the library terms first.";
-        return;
-      }
-      self.is_loading = true;
-      self.error_message = null;
-      const payload = {
-        library_id: self.library.id
-      };
-      self.$stores.libraryMemberRequest.createLibraryMemberRequest(payload).then(response => {
-        console.log(response);
-        self.myLibraryMemberRequest = self.$stores.libraryMemberRequest.myLibraryMemberRequest;
-        this.emitOkClick();
-        this.$nextTick(() => {
-          this.showMemberRequestModalLocal = false;
-        });
-      }).catch(errors => {
-        self.error_message = errors.response && errors.response.data && errors.response.data.message || "Unable to send your request. Please try again.";
-      }).finally(() => {
-        self.is_loading = false;
-      });
-    },
-    handleCancel() {
-      // Prevent modal from closing
-      // Trigger submit handler
-      this.emitCancelClick();
-      // Push the name to submitted names
-      // Hide the modal manually
-      this.$nextTick(() => {
-        this.showMemberRequestModalLocal = false;
-      });
-    }
-  }
 };
 </script>
-
-<style></style>

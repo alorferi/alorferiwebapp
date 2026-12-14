@@ -1,0 +1,8 @@
+name = "alorferi-profile-previews"
+main = "index.js"
+compatibility_date = "2026-07-01"
+workers_dev = false
+routes = [{ pattern = "alorferi.com/*", zone_name = "alorferi.com" }]
+
+[vars]
+API_ORIGIN = "https://dash.alorferi.com"

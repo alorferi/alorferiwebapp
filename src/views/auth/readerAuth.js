@@ -149,6 +149,8 @@ function returnDestination(from) {
   return typeof from === "string" && /^\/(?!\/)/.test(from) && !from.includes("\\") && !/^\/(login|register)(\/|\?|#|$)/.test(from) ? from : "/";
 }
 export default {
+  props: { embedded: Boolean, targetTab: String },
+  emits: ["switch-form"],
   data() {
     return {
       companyLinks,
@@ -183,6 +185,10 @@ export default {
     }
   },
   mounted() {
+    if (this.embedded) {
+      this.$nextTick(() => this.$refs.authForm?.querySelector("input")?.focus());
+      return;
+    }
     if (this.$stores.auth.isLoggedIn) {
       this.$router.replace(returnDestination(this.$route.query.from));
       return;
@@ -203,6 +209,7 @@ export default {
     if (this._readerCancel) this._readerCancel.abort();
     if (this.clearTimer) this.clearTimer();
     this.clearSecrets();
+    if (this.embedded) return;
     const app = document.getElementById("app");
     if (app) app.classList.remove("reader-auth-active");
     const viewport = document.querySelector('meta[name="viewport"]');
@@ -292,8 +299,14 @@ export default {
       localStorage.setItem("token", JSON.stringify(token));
       this.$axios.defaults.headers.common.Authorization = "Bearer "+token;
       this.clearSecrets();
+      const destination = this.embedded
+        ? this.$router.resolve({ path: this.$route.path, query: { ...this.$route.query, tab: this.targetTab || this.$route.query.tab }, hash: this.$route.hash }).fullPath
+        : returnDestination(this.$route.query.from);
       this.$stores.auth.setToken(token);
-      const destination = returnDestination(this.$route.query.from);
+      if (this.embedded && user.requires_email_verification) {
+        await this.$router.replace({ name: "verify-email", query: { from: destination } });
+        return;
+      }
       if (this.$route.fullPath !== destination) {
         await this.$router.replace(destination).catch(error => {
           if (error.name !== "NavigationDuplicated") throw error;

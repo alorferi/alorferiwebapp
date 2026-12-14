@@ -1,9 +1,11 @@
 import {apiBaseUrl} from "./config/runtime";
+import { profilePath, myProfilePath } from "./profileLinks";
 import moment from "moment";
 export default {
   data(){return {componentLeaving:false};},
   beforeUnmount(){this.componentLeaving=true;},
   methods: {
+    profilePath, myProfilePath,
     momentFromNow: function (value) {
       const ln = this.$stores.language.activeLanguage;
       var date = moment(value).locale(ln).fromNow(); // here u modify data
@@ -139,7 +141,7 @@ export default {
     getMyLibraryMembership(library_id) {
       const activeUser = this.$stores.user.activeUser;
       const myLibraryMembership = this.$stores.libraryMember.myLibraryMembership;
-      if (myLibraryMembership != null && myLibraryMembership.library_id == library_id && myLibraryMembership.user_id == activeUser.id) {
+      if (myLibraryMembership != null && myLibraryMembership.library_id == library_id && myLibraryMembership.user_id == activeUser?.id) {
         return myLibraryMembership;
       }
       return null;
@@ -147,27 +149,18 @@ export default {
     getMyLibraryMemberRequest(library_id) {
       const activeUser = this.$stores.user.activeUser;
       const myLibraryMemberRequest = this.$stores.libraryMemberRequest.myLibraryMemberRequest;
-      if (myLibraryMemberRequest != null && myLibraryMemberRequest.library_id == library_id && myLibraryMemberRequest.user_id == activeUser.id) {
+      if (myLibraryMemberRequest != null && myLibraryMemberRequest.library_id == library_id && myLibraryMemberRequest.user_id == activeUser?.id) {
         return myLibraryMemberRequest;
       }
       return null;
     },
     isItMe(user) {
-      return this.$stores.user.activeUser.id == user.id;
+      return !!user && this.$stores.user.activeUser?.id == user.id;
     },
-    hasMemberPermission(permission_name) {
-      var hasPermission = false;
-      if (this.$stores.libraryMember.myLibraryMembership == null) {
-        return hasPermission;
-      }
-      this.$stores.libraryMember.myLibraryMembership.roles.forEach(role => {
-        role.permissions.forEach(permission => {
-          if (permission.name == permission_name) {
-            hasPermission = true;
-          }
-        });
-      });
-      return hasPermission;
+    hasMemberPermission(permissionName) {
+      const id = this.library?.id ?? this.$stores.library.library?.id;
+      const membership = id && this.getMyLibraryMembership(id);
+      return Boolean(membership?.roles?.some(role => role.permissions?.some(item => item.name === permissionName)));
     }
   }
 };

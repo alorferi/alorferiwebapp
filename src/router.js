@@ -242,7 +242,7 @@ let router = createRouter({
     leftMenu: HomeLeftMenu,
     meta: {
       title: "User Profile",
-      requiresAuth: true
+      publicProfile: "users"
     }
   }, {
     path: "/libraries/my-libraries",
@@ -269,7 +269,7 @@ let router = createRouter({
     leftMenu: HomeLeftMenu,
     // leftBadge: LibraryBadge,
     meta: {
-      requiresAuth: true
+      publicProfile: "libraries"
     }
   }, {
     path: "/libraries/:id/edit",
@@ -297,7 +297,7 @@ let router = createRouter({
     // leftBadge: LibraryBadge,
     meta: {
       title: "",
-      requiresAuth: true
+      publicProfile: "profiles"
     }
   }]
 });

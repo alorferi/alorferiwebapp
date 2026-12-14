@@ -1,31 +1,16 @@
 <template>
-    <div class="flex items-start p-2">
-        <div class="min-w-0 flex-1 border border-l-0 border-r-0 border-t-0">
-            <div class="flex justify-between">
-                <h6>
-                    <UserPhoto :user="user" size="24" class="mr-4 mt-4"></UserPhoto>
-                    {{ user.first_name }} {{ user.surname }}
-                </h6>
-            </div>
-        </div>
-    </div>
+    <router-link v-if="user?.id" :to="profilePath(user)"
+        class="flex items-center gap-3 py-3 border-b border-light break-words">
+        <UserPhoto :user="user" size="44" />
+        <span class="flex-1 min-w-0">{{ user.first_name }} {{ user.surname }}</span>
+        <i class="fas fa-chevron-right" aria-hidden="true" />
+    </router-link>
 </template>
-
 <script>
 import UserPhoto from "@/views/user/UserPhoto";
 export default {
-  name: "UserFollowerListItem",
-  props: ["user"],
-  components: {
-    UserPhoto
-  },
-  data() {
-    return {
-      body: "",
-      bodyState: null
-    };
-  },
-  methods: {},
-  computed: {}
+    name: "UserFollowerListItem",
+    props: { user: Object },
+    components: { UserPhoto }
 };
 </script>
