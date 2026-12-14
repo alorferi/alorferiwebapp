@@ -1,4 +1,26 @@
 {
+  "publicLibrary": {
+    "contacts": "Contact & hours",
+    "open": "Open now",
+    "closed": "Closed now",
+    "opens": "Opens at",
+    "closes": "Closes at",
+    "off": "Closed on",
+    "address": "Address",
+    "copy": "Copy address",
+    "copied": "Address copied",
+    "manual": "Copy the selected address",
+    "map": "Map",
+    "directions": "Get directions",
+    "mobile": "Mobile",
+    "phone": "Phone",
+    "email": "Email",
+    "website": "Website",
+    "facebook": "Facebook page",
+    "recent": "Recent activity",
+    "book": "New book",
+    "update": "Library post"
+  },
   "profilePage": {
     "library": "Library",
     "reader": "Reader",
@@ -38,7 +60,7 @@
     "cover": "View cover photo",
     "books": "{count} books",
     "posts": "Posts",
-    "library": "Log in to see this library’s posts and details.",
+    "library": "Log in or create an account to see more.",
     "reader": "Log in to see this reader’s posts and profile."
   },
   "about": "About",

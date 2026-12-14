@@ -256,6 +256,13 @@ async function main() {
                         authorization: header("authorization"),
                     });
                     if (request.method === "OPTIONS") return await replyApi(requestId, 204, null);
+                    if (pathname === "/api/public/libraries/" + fixtureLibrary.id + "/activities") {
+                        return await replyApi(requestId, 200, { data: [
+                            { type: "post", title: "Library news", excerpt: "A library event", at: "2026-12-14T08:00:00Z" },
+                            { type: "book", title: "Book one", authors: ["Author"], at: "2026-12-13T08:00:00Z" },
+                            { type: "book", title: "Book two", at: "2026-12-11T08:00:00Z" }
+                        ] });
+                    }
                     if (pathname.startsWith("/api/public/")) {
                         const library = ["/api/public/profiles/old-library", "/api/public/profiles/cleanup-fixture-library", "/api/public/libraries/" + fixtureLibrary.id].includes(pathname);
                         const reader = ["/api/public/profiles/test.reader", "/api/public/users/" + fixtureReader.id].includes(pathname);
@@ -263,7 +270,10 @@ async function main() {
                         const { id, name } = library ? fixtureLibrary : fixtureReader;
                         return await replyApi(requestId, 200, { data: {
                             type: library ? "Library" : "User",
-                            attributes: { id, name, ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }), image_url: "/favicon.ico", ...(library ? { total_books: 103, tagline: "Read together" } : {}) }
+                            attributes: { id, name, ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }), image_url: "/favicon.ico", ...(library ? { total_books: 103, tagline: "Read together", public_contacts: {
+                                    mobile: "+8801700000000", address: "Dhaka", email: "hello@example.org", website: "https://example.org",
+                                    hours: { opens: "09:00:00", closes: "18:00:00", timezone: "Asia/Dhaka", off_days: 32 }
+                                } } : {}) }
                         } });
                     }
                     if (request.method === "GET" && pathname === "/api/searches/cleanup-fixture-library")
@@ -785,6 +795,23 @@ async function main() {
         await navigate(base + "/missing-reader");
         await waitFor("document.querySelector('.guest-profile [role=alert]')", "unavailable profile");
         assert(!await evaluate("document.querySelector('.guest-profile h1')"));
+    });
+    await check("guest contact links and three activity cards stay public while details require login", async () => {
+        await reset({}, "", "en");
+        await navigate(base + "/cleanup-fixture-library");
+        await waitFor("document.querySelectorAll('.guest-card').length === 3", "activity preview");
+        assert.equal(await evaluate("document.querySelector('.guest-contact a').getAttribute('href')"), "tel:+8801700000000");
+        for (const width of [320, 390, 768, 1366]) {
+            await resize(width, 900);
+            assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+        }
+        for (const selector of [".guest-book", ".guest-engage button"]) {
+            await evaluate("document.querySelector('" + selector + "').click()");
+            await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "activity login");
+            await press("Escape");
+            await waitFor("!document.querySelector('[role=dialog]')", "dismiss");
+        }
+        assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/activities") && r.method === "GET").length, 1);
     });
     await check("current username replaces ID and historical links, preserving sections and QR targets", async () => {
         await reset({ aliases: true });

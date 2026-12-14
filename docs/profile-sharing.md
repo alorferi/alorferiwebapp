@@ -26,6 +26,8 @@ npx wrangler@4 deploy --config worker/wrangler.toml
 
 ## Verification
 
+Deploy the public profile settings migration before the reader frontend. Under Public Profile Settings in the dashboard, the owner or an authorized admin can publish individual contact fields and library posts. New book cards are enabled by default. Use a demo library to verify that hiding a value removes it from the guest response, editing a published item requires another review, and the latest three cards load in one anonymous feed request. Contact links open directly. Book details, full posts and reactions require sign-in.
+
 ```sh
 curl -fsS https://dash.alorferi.com/api/public/libraries/4911b1c0-13b2-4bf5-b452-cac734ef55c1
 curl -fsS https://dash.alorferi.com/api/public/profiles/alorferipathagar

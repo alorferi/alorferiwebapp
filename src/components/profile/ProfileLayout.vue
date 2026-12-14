@@ -36,6 +36,7 @@
                 {{ $t(tab === 'posts' ? 'preview.posts' : 'social.' + tab) }}
             </button>
         </nav>
+        <GuestLibrary v-if="guest && library" :record="record" @login="login" />
         <section v-if="guest" class="profile-invite">
             <span class="profile-lock"><i class="fas fa-lock" aria-hidden="true" /></span>
             <h2>{{ $t(library ? "preview.library" : "preview.reader") }}</h2>
@@ -54,6 +55,7 @@
     </div>
 </template>
 <script>
+import GuestLibrary from "./GuestLibrary.vue";
 import ProfileCover from "./ProfileCover.vue";
 import ProfileActions from "./ProfileActions.vue";
 import { addressText } from "@/views/library/aboutPresentation";
@@ -61,7 +63,7 @@ import brand from "@/assets/images/defaults/alorferi_logo_brand.png";
 import "@/styles/profile.css";
 
 export default {
-    components: { ProfileCover, ProfileActions },
+    components: { ProfileCover, ProfileActions, GuestLibrary },
     props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
     emits: ["authenticate", "join", "followers", "following", "report", "block"],
     data: () => ({ brand, failed: false, icons: { posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
@@ -71,7 +73,7 @@ export default {
         },
         handle() {
             const name = this.record.public_username;
-            return !this.library && !this.guest && /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]{0,99}$/u.test(name || "") && /\p{L}/u.test(name) ? name : "";
+            return (this.library || !this.guest) && /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]{0,254}$/u.test(name || "") && /\p{L}/u.test(name) ? name : "";
         },
         address() {
             if (!this.library || this.guest || !this.record.address) return "";
