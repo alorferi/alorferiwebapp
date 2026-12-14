@@ -1,7 +1,17 @@
 <template>
-    <div class="guest-library" :class="{ 'has-contacts': hasContacts }">
-        <aside v-if="hasContacts" class="guest-contact" aria-labelledby="contact-heading">
+    <div class="guest-library">
+        <aside ref="contactCard" class="guest-contact" :class="{ 'can-stick': canStick }" aria-labelledby="contact-heading">
             <h2 id="contact-heading">{{ $t('publicLibrary.contacts') }}</h2>
+            <div v-if="!hasContacts" class="guest-intro">
+                <p v-if="record.tagline" dir="auto">{{ record.tagline }}</p>
+                <strong v-if="record.total_books != null">
+                    <i class="fas fa-book-open" aria-hidden="true" />
+                    {{ bookCount }}
+                </strong>
+                <button type="button" class="profile-action profile-primary" @click="$emit('login', 'about')">
+                    <i class="fas fa-lock" aria-hidden="true" /> {{ $t('publicLibrary.loginDetails') }}
+                </button>
+            </div>
             <div v-if="hours" class="guest-hours">
                 <i class="far fa-clock" aria-hidden="true" />
                 <div>
@@ -32,12 +42,15 @@
                 <i v-if="entry.external" class="fas fa-arrow-up-right-from-square" aria-hidden="true" />
             </a>
         </aside>
-        <section v-if="loading || failed || activities.length" class="guest-activity" :aria-busy="loading">
+        <section class="guest-activity" :aria-busy="loading">
             <h2>{{ $t('publicLibrary.recent') }}</h2>
             <Loading v-if="loading" />
             <div v-else-if="failed" class="ui-empty-state">
                 <p role="alert">{{ $t('social.requestError') }}</p>
                 <button type="button" class="profile-action" @click="load">{{ $t('social.retry') }}</button>
+            </div>
+            <div v-else-if="!activities.length" class="ui-empty-state" role="status">
+                {{ $t('publicLibrary.noActivity') }}
             </div>
             <article v-for="(card, index) in activities" :key="index" class="guest-card">
                 <header>
@@ -88,9 +101,13 @@ export default {
     props: { record: { type: Object, required: true } },
     emits: ["login"],
     data() {
-        return { activities: [], loading: true, failed: false, broken: {}, copyStatus: "", now: Date.now(), localZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+        return { activities: [], loading: true, failed: false, canStick: false, broken: {}, copyStatus: "", now: Date.now(), localZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     },
     computed: {
+        bookCount() {
+            const count = Number(this.record.total_books);
+            return this.$t("preview.books", { count: this.$n(count) }, count);
+        },
         contact() { return this.record.public_contacts || {}; },
         hours() { return this.contact.hours; },
         start() { return clockTime(this.hours?.opens, this.$i18n.locale); },
@@ -114,13 +131,25 @@ export default {
     },
     mounted() {
         this.load();
+        if (window.ResizeObserver) {
+            this.cardObserver = new ResizeObserver(this.checkCardHeight);
+            this.cardObserver.observe(this.$refs.contactCard);
+            window.addEventListener("resize", this.checkCardHeight);
+        }
         if (this.hours) this.timer = setInterval(() => { this.now = Date.now(); }, 30000);
     },
     beforeUnmount() {
+        this.cardObserver?.disconnect();
+        window.removeEventListener("resize", this.checkCardHeight);
         clearInterval(this.timer);
         this.controller?.abort();
     },
     methods: {
+        checkCardHeight() {
+            const card = this.$refs.contactCard;
+            const top = parseFloat(getComputedStyle(card).top);
+            this.canStick = top + card.offsetHeight + 16 <= window.innerHeight;
+        },
         async load() {
             this.controller = new AbortController();
             this.loading = true;

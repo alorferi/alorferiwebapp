@@ -21,8 +21,8 @@ describe("guest library activities", () => {
 
     function screen(public_contacts, get) {
         return mount(GuestLibrary, {
-            props: { record: { id: "123", name: "Books", public_contacts, email: "hidden@example.org" } },
-            global: { stubs: { Loading: true }, mocks: { $t: key => key, $i18n: { locale: "en" }, $apiServerBaseUrl: "", $axios: { get } } }
+            props: { record: { id: "123", name: "Books", public_contacts, email: "hidden@example.org", phone: "123456789", total_books: 0 } },
+            global: { stubs: { Loading: true }, mocks: { $t: (key, args) => args?.count ?? key, $n: String, $i18n: { locale: "en" }, $apiServerBaseUrl: "", $axios: { get } } }
         });
     }
 
@@ -33,6 +33,7 @@ describe("guest library activities", () => {
         const wrapper = screen({ mobile: "+8801700000000", website: "javascript:alert(1)", hours }, get);
         await flushPromises();
         expect(wrapper.findAll("a").map(a => a.attributes("href"))).toEqual(["tel:+8801700000000"]);
+        expect(wrapper.find(".guest-intro").exists()).toBe(false);
         expect(wrapper.text()).not.toContain("hidden@example.org");
         expect(wrapper.find("script").exists()).toBe(false);
         expect(wrapper.findAll("article")).toHaveLength(3);
@@ -44,14 +45,28 @@ describe("guest library activities", () => {
         wrapper.unmount();
     });
 
-    it("retries an activity failure and hides empty sections", async () => {
+    it("keeps a public introduction without disclosing unapproved contacts and opens About through login", async () => {
+        const wrapper = screen(undefined, vi.fn().mockResolvedValue({ data: { data: [] } }));
+        await flushPromises();
+        const intro = wrapper.get(".guest-intro");
+        expect(intro.get("strong").text()).toBe("0");
+        expect(intro.find("p").exists()).toBe(false);
+        expect(wrapper.find("aside a").exists()).toBe(false);
+        expect(wrapper.html()).not.toMatch(/hidden@example.org|123456789/);
+        await intro.get("button").trigger("click");
+        expect(wrapper.emitted("login")).toEqual([["about"]]);
+        wrapper.unmount();
+    });
+
+    it("keeps both columns when retrying an activity failure or showing an empty feed", async () => {
         const get = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ data: { data: [] } });
         const wrapper = screen({}, get);
         await flushPromises();
-        expect(wrapper.find("aside").exists()).toBe(false);
-        await wrapper.get("button").trigger("click");
+        expect(wrapper.get(".guest-activity [role=alert]").text()).toBe("social.requestError");
+        await wrapper.get(".guest-activity button").trigger("click");
         await flushPromises();
-        expect(wrapper.find("section").exists()).toBe(false);
+        expect(wrapper.find(".guest-contact").exists()).toBe(true);
+        expect(wrapper.get(".guest-activity [role=status]").text()).toBe("publicLibrary.noActivity");
         wrapper.unmount();
     });
 });

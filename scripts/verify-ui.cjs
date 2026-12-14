@@ -270,7 +270,7 @@ async function main() {
                         const { id, name } = library ? fixtureLibrary : fixtureReader;
                         return await replyApi(requestId, 200, { data: {
                             type: library ? "Library" : "User",
-                            attributes: { id, name, ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }), image_url: "/favicon.ico", ...(library ? { total_books: 103, tagline: "Read together", public_contacts: {
+                            attributes: { id, name, ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }), image_url: "/favicon.ico", ...(library ? { total_books: 103, tagline: "Read together", public_contacts: scenario.noPublicContacts ? {} : {
                                     mobile: "+8801700000000", address: "Dhaka", email: "hello@example.org", website: "https://example.org",
                                     hours: { opens: "09:00:00", closes: "18:00:00", timezone: "Asia/Dhaka", off_days: 32 }
                                 } } : {}) }
@@ -812,6 +812,37 @@ async function main() {
             await waitFor("!document.querySelector('[role=dialog]')", "dismiss");
         }
         assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/activities") && r.method === "GET").length, 1);
+    });
+    await check("guest introduction stays beside activity on desktop, stacks on mobile and opens About after login", async () => {
+        for (const lang of ["bn", "en"]) {
+            await reset({ noPublicContacts: true }, "", lang);
+            await navigate(base + "/cleanup-fixture-library");
+            await waitFor("document.querySelectorAll('.guest-card').length === 3", "guest activity");
+            const intro = await evaluate("document.querySelector('.guest-intro').innerText");
+            assert(intro.includes("Read together"));
+            assert(intro.includes(lang === "bn" ? "১০৩টি বই" : "103 books"));
+            assert(intro.includes(lang === "bn" ? "বিস্তারিত দেখতে লগইন করুন" : "Log in to see details"));
+            for (const [width, height] of [[390, 800], [1280, 350], [1280, 900]]) {
+                await resize(width, height);
+                const [card, feed] = await evaluate(`['.guest-contact', '.guest-activity'].map(selector => {
+                    const el = document.querySelector(selector);
+                    return { ...el.getBoundingClientRect().toJSON(), position: getComputedStyle(el).position };
+                })`);
+                assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+                assert.equal(card.position, width === 1280 && height === 900 ? "sticky" : "static");
+                if (width === 390) assert(card.bottom < feed.top);
+                else {
+                    assert(card.right < feed.left && card.top === feed.top);
+                    assert(Math.abs(card.width / (card.width + feed.width) - 0.35) < 0.01);
+                }
+            }
+        }
+        await evaluate("document.querySelector('.guest-intro button').click()");
+        await waitFor("document.querySelector('#reader-login-username')", "introduction login");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.profile-tabs [data-tab=about][aria-current]')", "library About");
+        assert.equal(await evaluate("location.search"), "?tab=about");
     });
     await check("current username replaces ID and historical links, preserving sections and QR targets", async () => {
         await reset({ aliases: true });
