@@ -3,7 +3,8 @@
         <nav v-if="isLoggedIn" class="app-navbar social-topbar" :aria-label="$t('social.account')">
             <HomeNav :menu-open="menuOpen" @menu="menuOpen = !menuOpen" />
         </nav>
-        <nav v-else class="flex min-h-[56px] items-center px-4 py-2 fixed inset-x-0 top-0 z-50 app-navbar">
+        <nav v-else class="flex min-h-[56px] items-center py-2 fixed inset-x-0 top-0 z-50 app-navbar"
+             :class="$route.meta.publicProfile ? 'sm:px-4' : 'px-4'">
             <div class="app-container"><GuestNav @authenticate="openProfileAuth" /></div>
         </nav>
         <a v-if="isLoggedIn" class="social-skip" href="#social-main">{{ $t("social.skip") }} ↓</a>

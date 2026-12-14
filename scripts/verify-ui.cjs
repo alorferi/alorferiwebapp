@@ -781,6 +781,8 @@ async function main() {
             await resize(library ? 390 : 1200);
             await navigate(base + route);
             await waitFor("document.querySelector('.guest-profile h1')", "public profile");
+            assert(await evaluate("!!document.querySelector('.app-navbar .guest-profile-actions')"));
+            assert(!await evaluate("document.querySelector('.app-navbar :is(.ui-mobile-toggle, #collapsibleNavbar, .cart_item_count)')"));
             assert.equal(await evaluate("document.querySelector('.guest-profile h1').innerText"), library ? fixtureLibrary.name : fixtureReader.name);
             assert.equal(await evaluate("document.body.innerText.includes('১০৩')"), library);
             assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
@@ -795,6 +797,41 @@ async function main() {
         await navigate(base + "/missing-reader");
         await waitFor("document.querySelector('.guest-profile [role=alert]')", "unavailable profile");
         assert(!await evaluate("document.querySelector('.guest-profile h1')"));
+    });
+    await check("public profile header keeps both auth dialogs and language controls in reach", async () => {
+        await reset({}, "", "bn");
+        const route = "/cleanup-fixture-library?tab=about";
+        await navigate(base + route);
+        await waitFor("document.querySelector('.guest-profile h1')", "guest library");
+        assert.deepEqual(await evaluate("[...document.querySelectorAll('.app-navbar a')].map(a => a.pathname)"), ["/"]);
+        assert(await evaluate("!!document.querySelector('.social-footer a[href=\"" + company.contact + "\"]')"));
+        for (const lang of ["bn", "en"]) {
+            await evaluate(`document.querySelector('.guest-profile-actions [lang=${lang}]').click()`);
+            await waitFor(`document.documentElement.lang === '${lang}'`, "header language");
+            assert.deepEqual(await evaluate("[...document.querySelectorAll('.guest-profile-actions > button')].map(b => b.innerText)"),
+                lang === "bn" ? ["লগইন", "নিবন্ধন করুন"] : ["Login", "Sign Up"]);
+            for (const width of [320, 390, 768, 1366]) {
+                await resize(width, 840);
+                const controls = await evaluate(`[...document.querySelectorAll('.app-navbar a, .app-navbar button')]
+                    .map(el => el.getBoundingClientRect().toJSON())`);
+                assert.equal(controls.length, 5);
+                assert(controls.every((box, i) => box.height >= 44 && box.bottom <= 64 && box.right <= width &&
+                    box.left >= (i ? controls[i - 1].right : 0)), JSON.stringify({ lang, width, controls }));
+                if (width === 320 || width === 1366) await screenshot("profile-nav-" + lang + "-" + width);
+            }
+        }
+        await evaluate("document.querySelector('.guest-profile-actions .ui-button-outline-primary').click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-first-name')", "header signup");
+        await press("Escape");
+        await waitFor("!document.querySelector('[role=dialog]')", "dismiss signup");
+        await resize(320, 760);
+        await evaluate("document.querySelector('.guest-profile-actions .ui-button-primary').click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "header login");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.profile-tabs [data-tab=about][aria-current]')", "authenticated About");
+        assert.equal(await evaluate("location.pathname + location.search"), route);
+        assert(!await evaluate("document.querySelector('.guest-profile-actions')"));
     });
     await check("guest contact links and three activity cards stay public while details require login", async () => {
         await reset({}, "", "en");

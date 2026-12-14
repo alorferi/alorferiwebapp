@@ -1,11 +1,11 @@
 <template>
     <div class="flex w-full flex-wrap items-center">
-        <router-link :to="{ name: 'home' }" class="mr-4 inline-flex items-center whitespace-nowrap text-xl">
+        <router-link :to="{ name: 'home' }" class="inline-flex min-h-11 items-center" :class="isPublicProfile ? 'mr-auto' : 'mr-4'">
             <img src="@/assets/images/defaults/alorferi_logo_brand.png" style="width: 40px" alt="Alor Feri logo" />
         </router-link>
 
-        <!-- Toggler/collapsibe Button -->
         <button
+            v-if="!isPublicProfile"
             class="ui-mobile-toggle"
             type="button"
             @click="navOpen = !navOpen"
@@ -16,7 +16,15 @@
             <span aria-hidden="true">☰</span>
         </button>
 
+        <div v-if="isPublicProfile" class="guest-profile-actions flex items-center gap-1 min-[360px]:gap-2 sm:gap-3">
+            <button type="button" class="ui-button ui-button-primary px-2 text-sm min-[360px]:px-3 sm:px-5 sm:text-base"
+                    aria-haspopup="dialog" @click="$emit('authenticate', 'login')">{{ $t("login") }}</button>
+            <button type="button" class="ui-button ui-button-outline-primary px-2 text-sm min-[360px]:px-3 sm:px-4 sm:text-base"
+                    aria-haspopup="dialog" @click="$emit('authenticate', 'register')">{{ $t("sign_up") }}</button>
+            <LanguageToggleButton />
+        </div>
         <div
+            v-else
             class="w-full grow flex-col lg:w-auto lg:flex-row lg:items-center"
             :class="navOpen ? 'flex' : 'hidden lg:flex'"
             id="collapsibleNavbar"
@@ -58,12 +66,10 @@
 
             <ul class="m-0 flex list-none flex-col p-0 lg:flex-row lg:items-center ml-auto">
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <button v-if="$route.meta.publicProfile" type="button" class="ui-nav-link" @click="authenticate('login')">{{ $t("login") }}</button>
-                    <router-link v-else class="ui-nav-link" :to="{ name: 'login' }">{{ $t("login") }}</router-link>
+                    <router-link class="ui-nav-link" :to="{ name: 'login' }">{{ $t("login") }}</router-link>
                 </li>
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <button v-if="$route.meta.publicProfile" type="button" class="ui-nav-link" @click="authenticate('register')">{{ $t("sign_up") }}</button>
-                    <router-link v-else class="ui-nav-link" :to="{ name: 'register' }"> {{ $t("sign_up") }}</router-link>
+                    <router-link class="ui-nav-link" :to="{ name: 'register' }">{{ $t("sign_up") }}</router-link>
                 </li>
                 <li class="">
                     <LanguageToggleButton />
@@ -100,18 +106,14 @@ export default {
     };
   },
   computed: {
+    isPublicProfile() {
+      return !!this.$route.meta.publicProfile;
+    },
     myCart() {
       return this.$stores.myCart.myCart;
     }
   },
-  async mounted() {},
   emits: ["authenticate"],
-  methods: {
-    authenticate(mode) {
-      this.navOpen = false;
-      this.$emit("authenticate", mode);
-    }
-  },
   watch: {
     $route() {
       this.navOpen = false;
@@ -119,6 +121,3 @@ export default {
   }
 };
 </script>
-
-<!-- Add "scoped" attribute to limit CSS to this component only -->
-<style></style>
