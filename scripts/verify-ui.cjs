@@ -1441,6 +1441,9 @@ async function main() {
             if (feed.route !== "/") await spaTo(feed.route, feed.source);
             await resize(index === 1 ? 390 : 1440, 800);
             await waitPosts(2);
+            const loaded = requests.slice(requestStart).filter(r => r.method === "GET");
+            assert(loaded.some(r => r.path === feed.source && new URLSearchParams(r.query).get("include_engagement") === "1"));
+            assert(!loaded.some(r => /^\/api\/posts\/[^/]+\/(comments|likes)/.test(r.path)), "No per-post requests on feed load");
             const first = await postIds();
             scenario.postPages.holdPage = 2;
             scenario.postPages.holdSource = feed.source;

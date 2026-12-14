@@ -83,6 +83,12 @@ export default {
     }
   },
   mounted() {
+    if (this.post.comments_data && this.post.likes_data && "my_like" in this.post) {
+      this.likeReady = true;
+      this.is_loading = false;
+      return;
+    }
+    // Single-post and older API responses can omit the embedded details.
     this.loadDetails();
   },
   methods: {

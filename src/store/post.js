@@ -156,6 +156,8 @@ export const usePostStore = defineStore("post", {
                 arr.splice(index, 1);
               }
             });
+            const meta = post.attributes.likes_data.meta;
+            if (meta) meta.total = Math.max(0, meta.total - 1);
             post.attributes.my_like = null;
           }
         }
@@ -168,6 +170,8 @@ export const usePostStore = defineStore("post", {
           postItem.attributes.comments_data.data.forEach(function (commentItem, index, arr) {
             if (commentItem.attributes.id == packet.overhead.comment.id) {
               arr.splice(index, 1);
+              const meta = postItem.attributes.comments_data.meta;
+              if (meta) meta.total = Math.max(0, meta.total - 1);
             }
           });
         }
@@ -203,7 +207,9 @@ export const usePostStore = defineStore("post", {
       });
       try {
         const firstUrl = mixin.methods.getApiUrl(source);
-        const url = paging.loaded ? new URL(paging.next, firstUrl).href : firstUrl;
+        const pageUrl = new URL(paging.loaded ? paging.next : firstUrl, firstUrl);
+        pageUrl.searchParams.set("include_engagement", "1");
+        const url = pageUrl.href;
         const response = await axios.get(url, {
           headers: mixin.methods.getAuthorizationBearerToken()
         });

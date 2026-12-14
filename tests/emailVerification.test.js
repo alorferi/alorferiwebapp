@@ -43,6 +43,19 @@ describe('email verification access', () => {
         }
         expect(router.replace).not.toHaveBeenCalled();
     });
+    it('shares concurrent checks and honors the retry window without logging out', async () => {
+        const { guard, stores } = fixture(false);
+        stores.user.fetchMe.mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '5' } } });
+        const route = { name: 'home', fullPath: '/' };
+        const results = await Promise.all([guard(route), guard(route)]);
+        expect(results[0].query.check).toBe('1');
+        expect(await guard(route)).toEqual(results[0]);
+        expect(stores.user.fetchMe).toHaveBeenCalledOnce();
+        expect(stores.auth.logout).not.toHaveBeenCalled();
+        stores.auth.access_token = 'different';
+        expect(await guard(route)).toBeUndefined();
+        expect(stores.user.fetchMe).toHaveBeenCalledTimes(2);
+    });
     it('provides a retry screen when the initial status check is offline', async () => {
         const { guard, stores } = fixture();
         stores.user.fetchMe.mockRejectedValueOnce(new Error('offline'));

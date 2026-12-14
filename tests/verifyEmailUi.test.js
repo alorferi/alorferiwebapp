@@ -3,12 +3,12 @@ import { flushPromises, mount } from '@vue/test-utils';
 import VerifyEmail from '@/views/auth/VerifyEmail.vue';
 
 afterEach(() => { vi.useRealTimers(); });
-function screen(overrides = {}, locale = 'bn') {
+function screen(overrides = {}, locale = 'bn', check = undefined, fetchMe = vi.fn().mockResolvedValue()) {
     const user = { id: 'reader', email: null, requires_email_verification: true, ...overrides };
-    const stores = { user: { activeUser: user, fetchMe: vi.fn().mockResolvedValue(), setActiveUser: vi.fn() }, auth: { logout: vi.fn().mockResolvedValue() } };
+    const stores = { user: { activeUser: user, fetchMe, setActiveUser: vi.fn() }, auth: { logout: vi.fn().mockResolvedValue() } };
     const axios = { post: vi.fn() };
     const router = { replace: vi.fn().mockResolvedValue() };
-    const wrapper = mount(VerifyEmail, { global: { stubs: { RouterLink: true }, mocks: { $stores: stores, $axios: axios, $router: router, $route: { query: { from: '/libraries/one' } }, $i18n: { locale }, $apiServerBaseUrl: 'https://api.example.test' } } });
+    const wrapper = mount(VerifyEmail, { global: { stubs: { RouterLink: true }, mocks: { $stores: stores, $axios: axios, $router: router, $route: { query: { check, from: '/libraries/one' } }, $i18n: { locale }, $apiServerBaseUrl: 'https://api.example.test' } } });
     return { wrapper, stores, axios, router };
 }
 describe('email verification screen', () => {
@@ -28,6 +28,23 @@ describe('email verification screen', () => {
         await wrapper.findAll('button').find(button => button.text() === (locale === 'bn' ? 'বাতিল' : 'Cancel')).trigger('click');
         expect(wrapper.find('form').exists()).toBe(false);
         expect(wrapper.text()).toContain('reader@example.test');
+        wrapper.unmount();
+    });
+    it('recovers a throttled session without prompting for email or submitting a code', async () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        const fetchMe = vi.fn().mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '3' } } }).mockResolvedValue();
+        const { wrapper, stores, axios, router } = screen({ requires_email_verification: false }, 'en', '1', fetchMe);
+        await flushPromises();
+        expect(wrapper.text()).toContain('Retrying automatically in 3 seconds');
+        expect(wrapper.text()).not.toContain('Verify your email');
+        expect(wrapper.find('form').exists()).toBe(false);
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(fetchMe).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(fetchMe).toHaveBeenCalledTimes(2);
+        expect(router.replace).toHaveBeenCalledWith('/libraries/one');
+        expect(stores.auth.logout).not.toHaveBeenCalled();
+        expect(axios.post).not.toHaveBeenCalled();
         wrapper.unmount();
     });
     it('sends a code, prevents early resends and completes the original navigation', async () => {
