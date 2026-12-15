@@ -4,7 +4,7 @@ location = / {
 }
 location = /robots.txt { try_files /.__reader_seo_entry__ @alorferi_profile; }
 location = /sitemap.xml { try_files /.__reader_seo_entry__ @alorferi_profile; }
-location ~ ^/sitemaps/(pages|libraries-[1-9][0-9]{0,5})\.xml$ { try_files /.__reader_seo_entry__ @alorferi_profile; }
+location ~ "^/sitemaps/(pages|libraries-[1-9][0-9]{0,5})\.xml$" { try_files /.__reader_seo_entry__ @alorferi_profile; }
 location = /index.html { return 301 https://alorferi.com/; }
 location @alorferi_profile {
     include fastcgi_params;
