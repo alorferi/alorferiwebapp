@@ -131,3 +131,7 @@ On 2026-12-11, 32 tests, lint and production build passed. Isolated Chrome check
 ## Public profile links
 
 Guest library and reader previews use the Laravel public endpoints. Links and QR codes use the current public username when available. Older names and ID routes open the same profile and preserve the selected tab. Configure [origin previews on plssrv or the profile Worker](docs/profile-sharing.md) so the initial HTML includes metadata before JavaScript runs.
+
+## SEO and public discovery
+
+The homepage, `/libraries` and public library profiles use anonymous server-rendered HTML and metadata through the PHP-FPM adapter. The public directory supports URL-based search and pagination. Current usernames are canonical, with permanent redirects from library IDs and retired names; unnamed libraries keep their IDs. Robots and chunked XML sitemaps include public libraries only. Contact publication rules apply equally to HTML, JSON-LD and browser previews. See [deployment and indexing contracts](docs/profile-sharing.md). Vite development serves the client app; initial HTML/status verification requires the reader adapter.

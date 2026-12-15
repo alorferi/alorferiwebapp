@@ -38,6 +38,7 @@
                         {{ copy.titleStart }} <em>{{ copy.titleEnd }}</em>
                     </component>
                     <p class="reader-description">{{ copy.description }}</p>
+                    <router-link class="ui-button ui-button-outline-primary" :to="{ name: 'libraries' }">{{ $t('social.libraries') }}</router-link>
                     <ul class="reader-values">
                         <li>
                             <svg viewBox="0 0 20 20" aria-hidden="true">

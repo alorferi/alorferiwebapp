@@ -116,7 +116,7 @@ export default {
     }
   },
   created() {
-    this.$stores.pageTitle.setPageTitle(this.$route.meta.title || "Alor Feri");
+    if (!this.seoPage(this.$route)) this.$stores.pageTitle.setPageTitle(this.$route.meta.title || "Alor Feri");
   },
   mounted() {
     document.addEventListener("focusin", this.trackFocus);
@@ -141,7 +141,7 @@ export default {
       this.menuOpen = false;
       this.typing = false;
       if (to.path !== from.path) this.$stores.pageTitle.profileKind = null;
-      if (to.path !== from.path) this.$stores.pageTitle.setPageTitle(to.meta.title || "Alor Feri");
+      if (to.path !== from.path && !this.seoPage(to)) this.$stores.pageTitle.setPageTitle(to.meta.title || "Alor Feri");
       if (to.path !== from.path) this.$nextTick(() => window.scrollTo(0, 0));
     },
     isLoggedIn(value) {
@@ -153,6 +153,7 @@ export default {
     }
   },
   methods: {
+    seoPage(route) { return route.name === 'home' || route.name === 'libraries' || route.meta.publicProfile; },
     openProfileAuth(mode, tab = null) {
       this.profileTab = tab;
       this.profileAuth = mode;

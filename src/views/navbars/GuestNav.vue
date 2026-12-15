@@ -38,6 +38,9 @@
                 </li>
 
                 <li class="" style="margin-left: 5px; margin-right: 5px">
+                    <router-link class="ui-nav-link mx-2" :to="{ name: 'libraries' }">{{ $t('social.libraries') }}</router-link>
+                </li>
+                <li class="" style="margin-left: 5px; margin-right: 5px">
                     <router-link class="ui-nav-link mx-2" :to="{ name: 'courses.index' }">{{ $t("courses") }}</router-link>
                 </li>
 

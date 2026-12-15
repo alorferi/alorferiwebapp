@@ -1,10 +1,10 @@
-<template><DiscoveryList kind="libraries" /></template>
+<template><PublicLibraryDirectory /></template>
 <script>
-import DiscoveryList from "@/components/social/DiscoveryList";
+import PublicLibraryDirectory from "@/components/social/PublicLibraryDirectory.vue";
 export default {
   name: "SearchLibraryListView",
   components: {
-    DiscoveryList
+    PublicLibraryDirectory
   }
 };
 </script>

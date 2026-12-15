@@ -58,8 +58,7 @@ let router = createRouter({
     component: SearchLibraryListView,
     leftMenu: HomeLeftMenu,
     meta: {
-      title: "My Libraries",
-      requiresAuth: true
+      title: "পাঠাগার খুঁজুন"
     }
   }, {
     path: "/users",

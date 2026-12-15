@@ -1,12 +1,21 @@
 # Public profile links and social sharing
 
-The Vue site can show guest previews directly. The Cloudflare Worker adds sharing metadata to the HTML for direct visits, including crawlers that never run JavaScript. Both use the same restricted public API. The Worker ignores visitor cookies, credentials and query parameters when resolving a profile. It keeps the Vue shell usable on a missing profile, a lookup failure or a 2.5 second timeout.
+The reader homepage, public library directory and library profiles return visible HTML, metadata and structured data before JavaScript runs. Production uses the PHP-FPM adapter. The optional Cloudflare adapter uses the same anonymous page contract; activate only one adapter. Neither forwards visitor cookies or authorization. Missing profiles return 404, backend failures return 503 with Retry-After, and dynamic responses use no-store.
+
+## Search indexing
+
+- `/libraries` is public, with 24 libraries per page and name/ID ordering. Search uses `term`; pagination uses `page`. Links work without JavaScript. Private, locked and deleted libraries are excluded from directory, profiles and sitemap.
+- `/api/public/libraries` returns the allowlisted public resources and pagination metadata. `/api/public/reader-page?path=...` returns `status`, `metadata`, `head`, `html`, `bootstrap` and `redirect`. A library redirect is returned as a JSON instruction with API status 200; the reader adapter issues HTTP 301. The same payload initializes Vue without another profile/activity request. The Laravel renderer is the source of truth for publication rules and metadata.
+- Current library usernames are canonical. ID paths and retired names redirect permanently to the current name, preserving query parameters. Libraries without usernames retain UUID URLs. Tab/tracking parameters never appear in profile canonicals. Directory pages have their own canonical; filtered searches use noindex,follow.
+- Homepage schema uses WebSite/Organization, the directory uses CollectionPage/ItemList, and library pages use Library/BreadcrumbList. Contact and hours schema includes only currently approved values. Account and management routes use noindex. Public reader previews keep their previous behavior and stay out of the library sitemap.
+- `/robots.txt` advertises `/sitemap.xml`, which indexes `/sitemaps/pages.xml` and library chunks of at most 10,000 current canonical URLs. No fabricated lastmod dates are emitted. The reader adapter serves the backend XML on the public origin.
+- Use view-source or curl to verify visible headings, public contacts and crawlable links as well as head tags. Inspect client navigation for one title, description and canonical, and removal of stale JSON-LD on account pages.
 
 ## Sharing on plssrv
 
 This host can serve the initial tags directly via PHP-FPM. It uses the same public Laravel API through an in-process anonymous request. Install `deploy/profile-shell.php` and `deploy/profile-shell.nginx` under `/opt/alorferi-reader/` (root-owned, readable by the web server). The backend directory must be named `alorferibackend` next to the reader document root. The built index must contain `<title>Alor Feri</title>`.
 
-Back up the existing web root and the alorferi.com Nginx configuration. Perform steps 1–3 below. Inside the HTTPS server block, include `/opt/alorferi-reader/profile-shell.nginx` and use `try_files $uri $uri/ @alorferi_profile;` inside `location /`. Test with `nginx -t`, reload and verify both profile routes and an unrelated SPA route. Keep the existing assets during the switch and publish the new index last. The named location falls back to the static shell on FastCGI errors.
+Back up the existing web root and the alorferi.com Nginx configuration. Perform steps 1–3 below. Inside the HTTPS server block, include `/opt/alorferi-reader/profile-shell.nginx` and use `try_files $uri $uri/ @alorferi_profile;` inside `location /`. Test with `nginx -t`, reload and verify both profile routes and an unrelated SPA route. Keep the existing assets during the switch and publish the new index last. The include routes `/` through PHP instead of the static directory index and provides exact robots/sitemap routes. FastCGI failures retain a 503 response; they must not become a successful empty SPA. Redirect HTTP and www hosts to the fixed `https://alorferi.com` origin.
 
 The origin configuration replaces steps 4–5. To switch to Cloudflare later, restore the static `/index.html?$query_string` fallback and remove the include to avoid running two lookups.
 
@@ -35,7 +44,7 @@ curl -fsS https://alorferi.com/alorferipathagar | grep -E 'og:|twitter:|canonica
 curl -fsS https://alorferi.com/libraries/4911b1c0-13b2-4bf5-b452-cac734ef55c1 | grep -E 'og:|twitter:|canonical|<title>'
 ```
 
-- Repeat on a reader ID and handle. Check one title, the correct HTTPS image and one canonical URL using the current public name or the ID when no public name exists. Rename a test profile twice and open its original link with a tab selected. Verify the new address, the selected tab, the QR destination and rejection of the old name on a different account. Missing and private profiles must show only site branding. Verify that login, assets, and library creation still work.
+- Repeat on a reader ID and handle. Check one title, the correct HTTPS image and one canonical URL using the current public name or the ID when no public name exists. Rename a test profile twice and open its original link with a tab selected. Verify the new address, the selected tab, the QR destination and rejection of the old name on a different account. Missing and private profiles must return 404 without an identity or profile schema. Verify that login, assets, and library creation still work.
 - Open a guest link on mobile, select Find books and authenticate in the dialog. The same profile should open with `?tab=books` and focus on the search field. Test a title, numeric code and empty result. Follow and Join library still need explicit actions.
 - Check the library as a visitor, pending applicant, member and editor. Only an editor with `library_edit` on this library should see the edit and image upload controls. Check another reader and your own profile for the corresponding follow and edit controls.
 - Check the QR code, copied link and native sharing where available. The share link uses the current site origin and the ID path, regardless of the selected section or alias.

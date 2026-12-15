@@ -45,51 +45,59 @@ export function metadata(profile, apiOrigin) {
     ].join("\n");
 }
 
-async function lookup(apiOrigin, path) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    try {
-        // Build a fresh anonymous request. Never forward the visitor's headers or query.
-        const response = await fetch(apiOrigin + path, {
-            headers: { Accept: "application/json" }, signal: controller.signal, redirect: "manual"
-        });
-        if (!response.ok) return null;
-        const { data } = await response.json();
-        const profile = data?.attributes;
-        if (!["Library", "User"].includes(data?.type) || !profile?.name ||
-            !profile.image_url?.startsWith(apiOrigin + "/api/public/") ||
-            !profile.canonical_url?.startsWith("https://alorferi.com/")) return null;
-        return data;
-    } catch {
-        return null;
-    } finally {
-        clearTimeout(timeout);
-    }
-}
-
+// Optional edge adapter. Production currently uses the PHP adapter, never both.
 export default {
     async fetch(request, env) {
-        const path = request.method === "GET" && previewPath(new URL(request.url).pathname);
-        if (!path) return fetch(request);
-
-        // The static SPA file's validators do not track profile changes.
+        const url = new URL(request.url);
+        if (!["GET", "HEAD"].includes(request.method)) return fetch(request);
+        if (url.pathname === "/robots.txt") {
+            return new Response(request.method === "HEAD" ? null : "User-agent: *\nAllow: /\nSitemap: https://alorferi.com/sitemap.xml\n", {
+                headers: { "Content-Type": "text/plain; charset=UTF-8", "Cache-Control": "no-store" }
+            });
+        }
+        const sitemap = url.pathname === "/sitemap.xml" || /^\/sitemaps\/(pages|libraries-[1-9][0-9]{0,5})\.xml$/.test(url.pathname);
+        if (!sitemap && url.pathname !== "/" && url.pathname !== "/libraries" && !previewPath(url.pathname)) return fetch(request);
         const originRequest = new Request(request);
         originRequest.headers.delete("If-None-Match");
         originRequest.headers.delete("If-Modified-Since");
-        const origin = await fetch(originRequest);
-        if (origin.status !== 200 || !origin.headers.get("Content-Type")?.toLowerCase().includes("text/html")) return origin;
-
-        const profile = await lookup(env.API_ORIGIN, path);
-        const tags = metadata(profile, env.API_ORIGIN);
-        const result = new globalThis.HTMLRewriter()
-            .on("head > title, head > meta[property^='og:'], head > meta[name^='twitter:'], head > link[rel='canonical']", {
-                element(element) { element.remove(); }
-            })
-            .on("head", { element(head) { head.append(tags, { html: true }); } })
-            .transform(origin);
-        result.headers.delete("ETag");
-        result.headers.delete("Last-Modified");
-        result.headers.set("Cache-Control", "no-store");
-        return result;
+        const origin = sitemap ? null : await fetch(originRequest);
+        if (origin && (origin.status !== 200 || !origin.headers.get("Content-Type")?.toLowerCase().includes("text/html"))) return origin;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+            const endpoint = sitemap ? "/api/public" + url.pathname : "/api/public/reader-page?path=" + encodeURIComponent(url.pathname + url.search);
+            const response = await fetch(env.API_ORIGIN + endpoint, {
+                headers: { Accept: sitemap ? "application/xml" : "application/json" }, signal: controller.signal, redirect: "manual"
+            });
+            if (sitemap) return new Response(request.method === "HEAD" ? null : await response.text(), {
+                status: response.status === 200 ? 200 : response.status === 404 ? 404 : 503,
+                headers: { "Content-Type": "application/xml; charset=UTF-8", "Cache-Control": "no-store" }
+            });
+            if (![200, 404, 503].includes(response.status)) throw new Error("Anonymous page unavailable");
+            const page = await response.json();
+            if (!page.metadata || !page.bootstrap || typeof page.head !== "string" || typeof page.html !== "string") throw new Error("Invalid page");
+            if (page.status === 301 && page.redirect?.startsWith("https://alorferi.com/")) {
+                return new Response(null, { status: 301, headers: { Location: page.redirect, "Cache-Control": "no-store" } });
+            }
+            const bootstrap = JSON.stringify({ uri: url.pathname + url.search, status: page.status, metadata: page.metadata, bootstrap: page.bootstrap })
+                .replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026");
+            const rendered = new globalThis.HTMLRewriter()
+                .on("head > title, head > meta[property^='og:'], head > meta[name^='twitter:'], head > meta[name='description'], head > meta[name='robots'], head > link[rel='canonical'], head > script[type='application/ld+json'], noscript, #reader-bootstrap", {
+                    element(element) { element.remove(); }
+                })
+                .on("head", { element(head) { head.append(page.head, { html: true }); } })
+                .on("#app-root", { element(root) { root.setInnerContent(page.html, { html: true }); } })
+                .on("body", { element(body) { body.append('<script id="reader-bootstrap" type="application/json">' + bootstrap + '</script>', { html: true }); } })
+                .transform(origin);
+            const headers = new Headers(rendered.headers);
+            headers.delete("ETag"); headers.delete("Last-Modified"); headers.delete("Content-Length");
+            headers.set("Cache-Control", "no-store");
+            if (page.status === 503) headers.set("Retry-After", "60");
+            return new Response(request.method === "HEAD" ? null : rendered.body, { status: page.status, headers });
+        } catch {
+            return new Response(request.method === "HEAD" ? null : '<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Alor Feri</title><h1>সাময়িকভাবে অনুপলব্ধ</h1></html>', {
+                status: 503, headers: { "Content-Type": "text/html; charset=UTF-8", "Cache-Control": "no-store", "Retry-After": "60" }
+            });
+        } finally { clearTimeout(timeout); }
     }
 };

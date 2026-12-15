@@ -46,7 +46,7 @@ describe("profile link previews", () => {
         expect(head.querySelector('link[rel="canonical"]').href).toBe(attributes.canonical_url);
     });
 
-    it.each([404, 429, 503, "offline"])("keeps the app available on %s without any profile metadata", async status => {
+    it.each([404, 429, 503, "offline"])("returns a retryable failure on %s without disclosing profile metadata", async status => {
         const fetch = vi.fn().mockResolvedValueOnce(new Response("<html><head></head><body>app</body></html>", {
             headers: { "Content-Type": "text/html", ETag: "static" }
         }));
@@ -65,12 +65,13 @@ describe("profile link previews", () => {
         try {
             const request = new Request(site + "/private?key=a", { headers: { Cookie: "session", Authorization: "secret" } });
             const response = await worker.fetch(request, { API_ORIGIN: origin });
-            expect(await response.text()).toContain("app");
+            expect(response.status).toBe(503);
+            expect(await response.text()).not.toContain("private");
             expect(response.headers.get("Cache-Control")).toBe("no-store");
             expect(response.headers.has("ETag")).toBe(false);
-            expect(fetch.mock.calls[1][0]).toBe(origin + "/api/public/profiles/private");
+            expect(fetch.mock.calls[1][0]).toBe(origin + "/api/public/reader-page?path=" + encodeURIComponent("/private?key=a"));
             expect(fetch.mock.calls[1][1].headers).toEqual({ Accept: "application/json" });
-            expect(tags).toContain("<title>Alor Feri</title>");
+            expect(tags).toBe("");
             expect(tags).not.toMatch(/og:url|private|secret/);
         } finally {
             vi.unstubAllGlobals();

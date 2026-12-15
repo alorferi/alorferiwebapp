@@ -130,7 +130,10 @@ export default {
         }
     },
     mounted() {
-        this.load();
+        if (Array.isArray(this.record.public_activities)) {
+            this.activities = this.record.public_activities.slice(0, 3);
+            this.loading = false;
+        } else this.load();
         if (window.ResizeObserver) {
             this.cardObserver = new ResizeObserver(this.checkCardHeight);
             this.cardObserver.observe(this.$refs.contactCard);

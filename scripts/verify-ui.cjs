@@ -256,6 +256,40 @@ async function main() {
                         authorization: header("authorization"),
                     });
                     if (request.method === "OPTIONS") return await replyApi(requestId, 204, null);
+                    if (pathname === "/api/public/reader-page") {
+                        const uri = new URL(request.url).searchParams.get("path") || "/";
+                        const target = new URL(uri, base);
+                        const library = ["/old-library", "/cleanup-fixture-library", "/libraries/" + fixtureLibrary.id].includes(target.pathname);
+                        const reader = ["/test.reader", "/users/" + fixtureReader.id].includes(target.pathname);
+                        const activities = [
+                            { type: "post", title: "Library news", excerpt: "A library event", at: "2026-12-14T08:00:00Z" },
+                            { type: "book", title: "Book one", authors: ["Author"], at: "2026-12-13T08:00:00Z" },
+                            { type: "book", title: "Book two", at: "2026-12-11T08:00:00Z" }
+                        ];
+                        const attributes = {
+                            id: library ? fixtureLibrary.id : fixtureReader.id, name: library ? fixtureLibrary.name : fixtureReader.name,
+                            ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }),
+                            image_url: "/favicon.ico", canonical_url: "https://alorferi.com" + target.pathname,
+                            ...(library ? { total_books: 103, tagline: "Read together", public_contacts: scenario.noPublicContacts ? {} : {
+                                mobile: "+8801700000000", address: "Dhaka", email: "hello@example.org", website: "https://example.org",
+                                hours: { opens: "09:00:00", closes: "18:00:00", timezone: "Asia/Dhaka", off_days: 32 }
+                            } } : {})
+                        };
+                        const directory = target.pathname === "/libraries";
+                        const found = library || reader || directory || target.pathname === "/";
+                        const directoryFailure = directory && scenario.directoryError;
+                        const term = target.searchParams.get("term") || "";
+                        const item = { type: "Library", attributes: { ...fixtureLibrary, name: fixtureLibrary.name, total_books: 103,
+                            public_username: "cleanup-fixture-library", image_url: "/favicon.ico", public_contacts: {}, canonical_url: "https://alorferi.com/cleanup-fixture-library" } };
+                        return await replyApi(requestId, directoryFailure ? 503 : found ? 200 : 404, {
+                            status: directoryFailure ? 503 : found ? 200 : 404,
+                            metadata: { title: (library || reader ? attributes.name : directory ? "পাঠাগার খুঁজুন" : "আলোর ফেরী") + " | Alor Feri",
+                                description: "Discover libraries", canonical: found ? "https://alorferi.com" + target.pathname + (directory ? target.search : "") : null,
+                                robots: found && !term ? "index,follow" : "noindex,follow", image: "/favicon.ico", schema: [] },
+                            bootstrap: library || reader ? { kind: "profile", profile: { type: library ? "Library" : "User", attributes }, activities } :
+                                directory ? { kind: "directory", directory: { ...paginated(!term || fixtureLibrary.name.toLowerCase().includes(term.toLowerCase()) ? [item] : []), ...(scenario.directoryPages ? { meta: { current_page: Number(target.searchParams.get("page")) || 1, last_page: 2, total: 25 } } : {}), term } } : { kind: found ? "home" : "error" }
+                        });
+                    }
                     if (pathname === "/api/public/libraries/" + fixtureLibrary.id + "/activities") {
                         return await replyApi(requestId, 200, { data: [
                             { type: "post", title: "Library news", excerpt: "A library event", at: "2026-12-14T08:00:00Z" },
@@ -774,6 +808,38 @@ async function main() {
             "separate signup page"
         );
     }
+    await check("SEO directory stays public with URL search, pagination, metadata and retry", async () => {
+        for (const [lang, width] of [["bn", 390], ["en", 1200]]) {
+            await reset({ directoryPages: true }, "", lang);
+            await resize(width);
+            await navigate(base + "/libraries");
+            await waitFor("document.querySelector('.social-discovery-card h2 a')", "public library directory");
+            assert.equal(await evaluate("location.pathname"), "/libraries");
+            assert.equal(await evaluate("document.querySelectorAll('h1').length"), 1);
+            assert.equal(await evaluate("document.querySelector('link[rel=canonical]').href"), "https://alorferi.com/libraries");
+            assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+            await evaluate("document.querySelector('.social-pagination a[href*=page]').click()");
+            await waitFor("location.search === '?page=2' && document.querySelector('link[rel=canonical]')?.href.endsWith('?page=2')", "directory pagination");
+            await evaluate("(()=>{const input=document.querySelector('.social-search input');input.value='missing';input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.social-search').requestSubmit()})()");
+            await waitFor("location.search === '?term=missing' && document.querySelector('.ui-empty-state')", "public search empty state");
+            assert.equal(await evaluate("document.querySelector('meta[name=robots]').content"), "noindex,follow");
+            await evaluate("(()=>{const input=document.querySelector('.social-search input');input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('.social-search').requestSubmit()})()");
+            await waitFor("document.querySelector('.social-discovery-card h2 a')", "directory restore");
+            await evaluate("document.querySelector('.social-discovery-card h2 a').click()");
+            await waitFor("document.querySelector('.guest-profile h1')", "directory profile destination");
+            assert.equal(await evaluate("document.querySelectorAll('link[rel=canonical]').length"), 1);
+            assert.equal(await evaluate("document.querySelector('link[rel=canonical]').href"), "https://alorferi.com/cleanup-fixture-library");
+            await evaluate("window.__ALORFERI_TEST__.app.$router.push('/login')");
+            await waitFor("location.pathname === '/login' && document.querySelector('meta[name=robots]')?.content === 'noindex,follow'", "account metadata");
+            assert(!await evaluate("!!document.querySelector('link[rel=canonical]')"));
+        }
+        await reset({ directoryError: true });
+        await navigate(base + "/libraries");
+        await waitFor("document.querySelector('.ui-empty-state[role=alert] button')", "directory failure");
+        scenario.directoryError = false;
+        await evaluate("document.querySelector('.ui-empty-state[role=alert] button').click()");
+        await waitFor("document.querySelector('.social-discovery-card h2 a')", "directory recovery");
+    });
     await check("guest previews are limited, dismissible and responsive on both kinds of URL", async () => {
         await reset({}, "", "bn");
         for (const route of ["/libraries/" + fixtureLibrary.id, "/users/" + fixtureReader.id, "/test.reader", "/cleanup-fixture-library"]) {
@@ -848,7 +914,8 @@ async function main() {
             await press("Escape");
             await waitFor("!document.querySelector('[role=dialog]')", "dismiss");
         }
-        assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/activities") && r.method === "GET").length, 1);
+        assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/activities") && r.method === "GET").length, 0);
+        assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/reader-page") && r.method === "GET").length, 1);
     });
     await check("guest introduction stays beside activity on desktop, stacks on mobile and opens About after login", async () => {
         for (const lang of ["bn", "en"]) {
@@ -1840,7 +1907,7 @@ async function main() {
         await waitFor("document.body.innerText.includes('No available posts.')", "return profile timeline");
         await navigate(base + "/libraries");
         await waitFor("document.body.innerText.includes('Cleanup Fixture Library')", "dynamic library search row");
-        assert(await evaluate(tree + ".some(v=>v.$options.name==='LibraryListItem')"));
+        assert.equal(await evaluate("document.querySelector('.social-discovery-card h2 a').getAttribute('href')"), "/cleanup-fixture-library");
         await navigate(base + "/users");
         await waitFor("document.body.innerText.includes('Cleanup Reader')", "dynamic user search row");
         assert(await evaluate(tree + ".some(v=>v.$options.name==='UserListItem')"));
@@ -3185,7 +3252,7 @@ main()
     .finally(() => {
         if (socket) socket.close();
         chrome.once("exit", () => {
-            fs.rmSync(profile, { recursive: true, force: true });
+            fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
         });
         chrome.kill("SIGTERM");
     });
