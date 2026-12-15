@@ -53,3 +53,12 @@ curl -fsS https://alorferi.com/libraries/4911b1c0-13b2-4bf5-b452-cac734ef55c1 | 
 ## Rollback and maintenance
 
 Restore the prior Worker version or detach its route to return to static HTML. Restore the previous frontend build before reverting the backend API. Retain the profile username history table and pause username writes if reverting to a release without reservation support. Keep the reserved names in `worker/index.js` aligned with new top-level Vue routes. Run `npm test` and the browser suite in the README when changing the profile contract.
+
+
+## 2026-12-15 SEO release verification
+
+Reader code `52c32d2` and backend code `797becff` (production release `e69c2add`) were deployed on plssrv. Backend recovery files, including the verified database snapshot, are in `/var/backups/alorferi-deploy/release-e69c2add.gkA2tW`. The reader web root, adapter and Nginx recovery snapshot are in `/var/backups/alorferi-deploy/reader-seo-52c32d2.j3rz6i`. Keep these private on the host.
+
+Passed 89 web tests, lint, locale parity, production build and 65 isolated browser checks with zero console errors/warnings. The backend passed 524 SQLite tests (12,812 assertions), type checking and its production build. Origin and public HTTP checks verified the homepage, directory, profiles, pagination, permanent library redirects, real 404s, search/account noindex, robots, sitemap XML and HTTP/www canonicalization. The sitemap contained 218 unique URLs: homepage, directory and 216 visible libraries. Six live read-only Chrome scenarios checked metadata after Vue mount, anonymous bootstrap reuse, directory/profile navigation, login dialog behavior, search noindex and content with JavaScript disabled.
+
+Nginx sitemap regex quantifiers must be quoted. The first validation rejected an unquoted regex and the release automatically restored the previous reader configuration. The corrected include passed a standalone Nginx configuration test and the full server test before reload. Android association/app-ads checksums, backend environment, existing Composer customization and web/mail services remained intact. Search Console submission and URL inspection are pending because no Search Console connection was available.
