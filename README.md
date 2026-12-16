@@ -14,6 +14,8 @@ Configure these environment secrets: `PRODUCTION_SSH_KEY` and `PRODUCTION_SSH_KN
 
 The server needs a clean `master` checkout at `/var/www/html/aflsrc/alorferiwebapp`, GitHub fetch access, the exact Node version in `.nvmrc`, the npm version in `package.json`, PHP, rsync and curl. The document root is fixed to `/var/www/html/aflsrc/alorferiwebapp/dist`; no `PRODUCTION_WEB_ROOT` variable is needed. The SSH account needs write access to the checkout and `dist`. Install the pinned Node/npm versions once before running the workflow. Install/update the [reader PHP adapter and Nginx integration](docs/profile-sharing.md#sharing-on-plssrv) first; the workflow checks that the installed adapter matches this release.
 
+Git commands trust only this deployment checkout through per-command `safe.directory` configuration, supporting an SSH deployment account different from the checkout owner without changing global Git settings. The workflow uses that account's nvm installation, falling back to the checkout owner's nvm installation when needed.
+
 Deployment installs locked dependencies, runs tests/lint, and builds against `https://dash.alorferi.com` in a temporary directory outside the live `dist`. It copies assets before atomically replacing `dist/index.html`, retaining older hashed assets for existing browser sessions. It seeds `.well-known/` and `app-ads.txt` on first deployment and preserves existing copies. Public homepage and entry-asset checks follow publication; a failure restores the previous index, or removes the failed index on first deployment.
 
 Set this root in the `alorferi.com` Nginx HTTPS server block, alongside the existing reader adapter include:

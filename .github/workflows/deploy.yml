@@ -48,8 +48,8 @@ jobs:
           source_dir="$(pwd -P)"
           web_root="$source_dir/dist"
           fail() { echo "Deployment stopped: $*" >&2; exit 1; }
-          [[ "$(git branch --show-current)" == master ]] || fail "Switch the server checkout to master first."
-          [[ -z "$(git status --porcelain --untracked-files=no)" ]] || fail "Tracked files have local changes."
+          [[ "$(git -c "safe.directory=$source_dir" branch --show-current)" == master ]] || fail "Switch the server checkout to master first."
+          [[ -z "$(git -c "safe.directory=$source_dir" status --porcelain --untracked-files=no)" ]] || fail "Tracked files have local changes."
           [[ ! -L "$web_root" ]] || fail "dist must be a directory, not a symlink."
           mkdir -p -- "$web_root"
           [[ -d "$web_root" && -w "$web_root" ]] || fail "The reader dist directory must be writable."
@@ -58,21 +58,27 @@ jobs:
           command -v rsync >/dev/null
           command -v curl >/dev/null
           export GIT_TERMINAL_PROMPT=0
-          git fetch origin refs/heads/master
-          [[ "$(git rev-parse FETCH_HEAD)" == "$target" ]] || fail "master changed. Start a fresh run."
-          git merge-base --is-ancestor HEAD "$target" || fail "Server history diverged from master."
-          node_version="$(git show "$target:.nvmrc" | tr -d '\r\n')"
+          git -c "safe.directory=$source_dir" fetch origin refs/heads/master
+          [[ "$(git -c "safe.directory=$source_dir" rev-parse FETCH_HEAD)" == "$target" ]] || fail "master changed. Start a fresh run."
+          git -c "safe.directory=$source_dir" merge-base --is-ancestor HEAD "$target" || fail "Server history diverged from master."
+          node_version="$(git -c "safe.directory=$source_dir" show "$target:.nvmrc" | tr -d '\r\n')"
           [[ "$node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid pinned Node version."
-          if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
-            source "$HOME/.nvm/nvm.sh"
+          runtime_nvm_script="$HOME/.nvm/nvm.sh"
+          if [[ ! -s "$runtime_nvm_script" ]]; then
+            checkout_owner="$(stat -c '%U' "$source_dir")"
+            runtime_home="$(getent passwd "$checkout_owner" | cut -d: -f6)"
+            runtime_nvm_script="$runtime_home/.nvm/nvm.sh"
+          fi
+          if [[ -s "$runtime_nvm_script" ]]; then
+            source "$runtime_nvm_script"
             nvm use "$node_version"
           fi
           [[ "$(node -p 'process.versions.node')" == "$node_version" ]] || fail "Node $node_version required."
-          npm_version="$(git show "$target:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).packageManager.replace(/^npm@/, "")')"
+          npm_version="$(git -c "safe.directory=$source_dir" show "$target:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).packageManager.replace(/^npm@/, "")')"
           [[ "$(npm --version)" == "$npm_version" ]] || fail "npm $npm_version required."
 
-          git merge --ff-only "$target"
-          [[ "$(git rev-parse HEAD)" == "$target" ]] || fail "Unexpected checkout."
+          git -c "safe.directory=$source_dir" merge --ff-only "$target"
+          [[ "$(git -c "safe.directory=$source_dir" rev-parse HEAD)" == "$target" ]] || fail "Unexpected checkout."
           [[ -s /opt/alorferi-reader/profile-shell.php ]] || fail "Install the reader PHP adapter first; see docs/profile-sharing.md."
           cmp -s deploy/profile-shell.php /opt/alorferi-reader/profile-shell.php || fail "Install the updated reader PHP adapter before deploying this release."
           php -l deploy/profile-shell.php
