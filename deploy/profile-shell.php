@@ -31,6 +31,11 @@ function readerDocument(string $html, array $page, string $uri): string
     return str_replace('</body>', '<script id="reader-bootstrap" type="application/json">'.$bootstrap.'</script></body>', $html);
 }
 
+function readerBackendRoot(): string
+{
+    return $_SERVER['ALORFERI_BACKEND_ROOT'] ?? '/var/www/html/aflsrc/alorferibackend';
+}
+
 function serveReader(): void
 {
     header('Cache-Control: no-store');
@@ -52,7 +57,7 @@ function serveReader(): void
     try {
         $sitemap = $path === '/sitemap.xml' || preg_match('~^/sitemaps/(pages|libraries-[1-9][0-9]{0,5})\.xml$~D', $path);
         $endpoint = $sitemap ? ltrim($path, '/') : 'reader-page?path='.rawurlencode($uri);
-        [$status, $body, $type] = readerRequest(dirname($root).'/alorferibackend', $endpoint);
+        [$status, $body, $type] = readerRequest(readerBackendRoot(), $endpoint);
         if ($sitemap) {
             http_response_code($status === 200 ? 200 : ($status === 404 ? 404 : 503));
             header('Content-Type: '.($status === 200 ? 'application/xml; charset=UTF-8' : 'text/plain; charset=UTF-8'));

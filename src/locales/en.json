@@ -1,5 +1,11 @@
 {
   "publicLibrary": {
+    "about": "About this library",
+    "less": "Show less",
+    "recentBooks": "Recently added books",
+    "recentPosts": "Recent posts",
+    "noBooks": "No recent books to show.",
+    "noPosts": "No recent posts to show.",
     "contacts": "About & contact",
     "loginDetails": "Log in to see details",
     "noActivity": "No recent activity to show.",

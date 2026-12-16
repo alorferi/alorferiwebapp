@@ -26,7 +26,7 @@ describe("guest library activities", () => {
         });
     }
 
-    it("renders only allowed contact fields and limits guests to three cards without further API calls", async () => {
+    it("renders only allowed contact fields and separates books and posts without further API calls", async () => {
         const get = vi.fn().mockResolvedValue({ data: { data: [
             { type: "post", excerpt: "<script>text</script>" }, { type: "book", title: "Novel" }, { type: "book" }, { type: "book", title: "Hidden" }
         ] } });
@@ -36,7 +36,9 @@ describe("guest library activities", () => {
         expect(wrapper.find(".guest-intro").exists()).toBe(false);
         expect(wrapper.text()).not.toContain("hidden@example.org");
         expect(wrapper.find("script").exists()).toBe(false);
-        expect(wrapper.findAll("article")).toHaveLength(3);
+        expect(wrapper.findAll("article")).toHaveLength(4);
+        expect(wrapper.findAll('.guest-activity-group')[0].findAll('article')).toHaveLength(3);
+        expect(wrapper.findAll('.guest-activity-group')[1].findAll('article')).toHaveLength(1);
         await wrapper.get(".guest-book").trigger("click");
         await wrapper.get(".guest-engage button").trigger("click");
         expect(wrapper.emitted("login")).toEqual([["books"], ["posts"]]);
@@ -58,6 +60,15 @@ describe("guest library activities", () => {
         wrapper.unmount();
     });
 
+    it("accepts empty contacts serialized as an array by the initial HTML adapter", async () => {
+        const wrapper = screen([], vi.fn().mockResolvedValue({ data: { data: [] } }));
+        await flushPromises();
+        expect(wrapper.find('.guest-intro').exists()).toBe(true);
+        expect(wrapper.find('aside a').exists()).toBe(false);
+        expect(wrapper.findAll('.guest-activity-group')).toHaveLength(2);
+        wrapper.unmount();
+    });
+
     it("keeps both columns when retrying an activity failure or showing an empty feed", async () => {
         const get = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ data: { data: [] } });
         const wrapper = screen({}, get);
@@ -66,7 +77,42 @@ describe("guest library activities", () => {
         await wrapper.get(".guest-activity button").trigger("click");
         await flushPromises();
         expect(wrapper.find(".guest-contact").exists()).toBe(true);
-        expect(wrapper.get(".guest-activity [role=status]").text()).toBe("publicLibrary.noActivity");
+        expect(wrapper.findAll(".guest-activity [role=status]").map(item => item.text())).toEqual(["publicLibrary.noBooks", "publicLibrary.noPosts"]);
+        wrapper.unmount();
+    });
+
+    it("limits each group to three for both API and initial bootstrap data", async () => {
+        const cards = Array.from({ length: 5 }, (_, i) => [
+            { type: "book", title: "Book " + i }, { type: "post", excerpt: "Post " + i }
+        ]).flat();
+        const get = vi.fn();
+        const wrapper = mount(GuestLibrary, {
+            props: { record: { id: "123", name: "Books", public_contacts: {}, public_activities: cards } },
+            global: { mocks: { $t: key => key, $i18n: { locale: "en" }, $axios: { get } } }
+        });
+        await flushPromises();
+        expect(wrapper.findAll(".guest-activity-group").map(group => group.findAll("article").length)).toEqual([3, 3]);
+        expect(wrapper.text()).not.toMatch(/Book 3|Post 3/);
+        expect(get).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it("expands the public introduction without login and never renders it as HTML", async () => {
+        const about = "বই পড়ি...\nনিজেকে আলোকিত করি। " + "পরিচিতি ".repeat(40) + "<img src=x onerror=alert(1)>";
+        const wrapper = mount(GuestLibrary, {
+            props: { record: { id: "123", name: "Books", about, public_contacts: { mobile: "01774565931" }, public_activities: [] } },
+            global: { mocks: { $t: key => key, $i18n: { locale: "bn" } } }
+        });
+        await flushPromises();
+        const toggle = wrapper.get('.guest-about button');
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.get('#guest-library-about').text()).toContain('বই পড়ি');
+        expect(wrapper.find('#guest-library-about img').exists()).toBe(false);
+        expect(wrapper.get('aside a').attributes('href')).toBe('tel:01774565931');
+        await toggle.trigger('click');
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.get('#guest-library-about').classes()).not.toContain('profile-excerpt');
+        expect(wrapper.emitted('login')).toBeUndefined();
         wrapper.unmount();
     });
 });

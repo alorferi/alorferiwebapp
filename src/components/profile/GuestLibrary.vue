@@ -1,8 +1,15 @@
 <template>
     <div class="guest-library">
         <aside ref="contactCard" class="guest-contact" :class="{ 'can-stick': canStick }" aria-labelledby="contact-heading">
-            <h2 id="contact-heading">{{ $t('publicLibrary.contacts') }}</h2>
-            <div v-if="!hasContacts" class="guest-intro">
+            <h2 id="contact-heading">{{ $t('publicLibrary.about') }}</h2>
+            <div v-if="record.about" class="guest-about">
+                <p id="guest-library-about" :class="{ 'profile-excerpt': !expanded && record.about.length > 220 }" dir="auto">{{ record.about }}</p>
+                <button v-if="record.about.length > 220" type="button" class="profile-text-action" :aria-expanded="expanded"
+                    aria-controls="guest-library-about" @click="expanded = !expanded">
+                    {{ $t(expanded ? 'publicLibrary.less' : 'profilePage.details') }}
+                </button>
+            </div>
+            <div v-if="!hasContacts && !record.about" class="guest-intro">
                 <p v-if="record.tagline" dir="auto">{{ record.tagline }}</p>
                 <strong v-if="record.total_books != null">
                     <i class="fas fa-book-open" aria-hidden="true" />
@@ -49,10 +56,11 @@
                 <p role="alert">{{ $t('social.requestError') }}</p>
                 <button type="button" class="profile-action" @click="load">{{ $t('social.retry') }}</button>
             </div>
-            <div v-else-if="!activities.length" class="ui-empty-state" role="status">
-                {{ $t('publicLibrary.noActivity') }}
-            </div>
-            <article v-for="(card, index) in activities" :key="index" class="guest-card">
+            <template v-else>
+            <section v-for="group in groups" :key="group.type" class="guest-activity-group" :aria-label="$t(group.heading)">
+                <h3>{{ $t(group.heading) }}</h3>
+                <p v-if="!group.cards.length" class="ui-empty-state" role="status">{{ $t(group.empty) }}</p>
+            <article v-for="(card, index) in group.cards" :key="group.type + index" class="guest-card">
                 <header>
                     <img :src="record.image_url" alt="" @error="useBrand" />
                     <div>
@@ -63,7 +71,7 @@
                 </header>
                 <button v-if="card.type === 'book'" type="button" class="guest-book" @click="$emit('login', 'books')">
                     <span class="guest-book-cover">
-                        <img v-if="card.image_url && !broken[index]" :src="card.image_url" loading="lazy" alt="" @error="broken[index] = true" />
+                        <img v-if="card.image_url && !broken[group.type + index]" :src="card.image_url" loading="lazy" alt="" @error="broken[group.type + index] = true" />
                         <i v-else class="fas fa-book-open" aria-hidden="true" />
                     </span>
                     <span>
@@ -73,11 +81,11 @@
                     </span>
                 </button>
                 <template v-else>
-                    <h3 v-if="card.title">{{ card.title }}</h3>
+                    <h4 v-if="card.title">{{ card.title }}</h4>
                     <p v-if="card.excerpt">{{ card.excerpt }}</p>
-                    <button v-if="card.image_url && !broken[index]" type="button" class="guest-image"
+                    <button v-if="card.image_url && !broken[group.type + index]" type="button" class="guest-image"
                         :aria-label="$t('profilePage.details')" @click="$emit('login', 'posts')">
-                        <img :src="card.image_url" alt="" loading="lazy" @error="broken[index] = true" />
+                        <img :src="card.image_url" alt="" loading="lazy" @error="broken[group.type + index] = true" />
                     </button>
                     <div class="guest-engage">
                         <button type="button" @click="$emit('login', 'posts')"><i class="far fa-thumbs-up" aria-hidden="true" /> {{ $t('social.like') }}</button>
@@ -86,6 +94,8 @@
                     </div>
                 </template>
             </article>
+            </section>
+            </template>
         </section>
     </div>
 </template>
@@ -101,14 +111,23 @@ export default {
     props: { record: { type: Object, required: true } },
     emits: ["login"],
     data() {
-        return { activities: [], loading: true, failed: false, canStick: false, broken: {}, copyStatus: "", now: Date.now(), localZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+        return { activities: [], loading: true, failed: false, canStick: false, broken: {}, expanded: false, copyStatus: "", now: Date.now(), localZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
     },
     computed: {
+        groups() {
+            return [
+                { type: "book", heading: "publicLibrary.recentBooks", empty: "publicLibrary.noBooks" },
+                { type: "post", heading: "publicLibrary.recentPosts", empty: "publicLibrary.noPosts" }
+            ].map(group => ({ ...group, cards: this.activities.filter(card => card.type === group.type).slice(0, 3) }));
+        },
         bookCount() {
             const count = Number(this.record.total_books);
             return this.$t("preview.books", { count: this.$n(count) }, count);
         },
-        contact() { return this.record.public_contacts || {}; },
+        contact() {
+            const value = this.record.public_contacts;
+            return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+        },
         hours() { return this.contact.hours; },
         start() { return clockTime(this.hours?.opens, this.$i18n.locale); },
         end() { return clockTime(this.hours?.closes, this.$i18n.locale); },
@@ -131,7 +150,7 @@ export default {
     },
     mounted() {
         if (Array.isArray(this.record.public_activities)) {
-            this.activities = this.record.public_activities.slice(0, 3);
+            this.activities = this.record.public_activities;
             this.loading = false;
         } else this.load();
         if (window.ResizeObserver) {
@@ -161,7 +180,7 @@ export default {
                 const response = await this.$axios.get(this.$apiServerBaseUrl + "/api/public/libraries/" + encodeURIComponent(this.record.id) + "/activities", {
                     headers: { Authorization: null }, signal: this.controller.signal
                 });
-                this.activities = response.data.data.slice(0, 3);
+                this.activities = response.data.data;
             } catch (error) {
                 this.failed = !this.controller.signal.aborted && error.response?.status !== 404;
             } finally {

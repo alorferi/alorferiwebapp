@@ -238,6 +238,10 @@
     align-items:start; gap:20px; margin-top:20px;
 }
 .guest-contact { top:136px; }
+.guest-about { margin-bottom:16px; }
+.guest-about p { white-space:pre-line; line-height:1.7; }
+.guest-activity-group + .guest-activity-group { margin-top:24px; }
+.guest-library .guest-activity-group > h3 { font-size:18px; font-weight:650; margin-bottom:14px; }
 @container (width > 760px) {
     .guest-contact.can-stick { position:sticky; }
 }
@@ -272,7 +276,7 @@
 .guest-card header { display:flex; align-items:center; gap:11px; margin-bottom:16px; }
 .guest-card header img { border-radius:50%; width:42px; height:42px; object-fit:contain; border:1px solid var(--line); }
 .guest-card header strong { font-size:16px; font-weight:650; line-height:1.45; }
-.guest-card h3, .guest-book strong { display:block; font-size:18px; font-weight:700; line-height:1.45; margin-bottom:6px; }
+.guest-card h4, .guest-book strong { display:block; font-size:18px; font-weight:700; line-height:1.45; margin-bottom:6px; }
 .guest-card p { font-size:16px; line-height:1.7; }
 .guest-book { display:flex; width:100%; align-items:center; text-align:left; background:#f7f5ee; border-radius:14px; padding:16px; gap:20px; }
 .guest-book-cover {

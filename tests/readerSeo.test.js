@@ -13,6 +13,11 @@ const metadata = {
 afterEach(() => { document.head.innerHTML = ''; document.body.innerHTML = ''; vi.resetModules(); vi.clearAllMocks(); });
 
 describe('reader SEO', () => {
+    it('resolves the backend independently of the nested dist document root', () => {
+        const output = execFileSync('php', ['-r', "require getcwd().'/deploy/profile-shell.php'; $_SERVER['DOCUMENT_ROOT']='/var/www/html/aflsrc/alorferiwebapp/dist'; unset($_SERVER['ALORFERI_BACKEND_ROOT']); echo readerBackendRoot(), \"\\n\"; $_SERVER['ALORFERI_BACKEND_ROOT']='/srv/fixture/alorferibackend'; echo readerBackendRoot();"], { encoding: 'utf8' });
+        expect(output.split('\n')).toEqual(['/var/www/html/aflsrc/alorferibackend', '/srv/fixture/alorferibackend']);
+    });
+
     it('replaces stale metadata and JSON-LD safely across library and protected navigation', async () => {
         const { applyReaderMetadata } = await import('../src/readerSeo');
         document.head.innerHTML = '<title>Old</title><meta name="description" content="old"><link rel="canonical" href="https://old.test/"><script type="application/ld+json">{}</script><meta name="viewport" content="width=device-width">';

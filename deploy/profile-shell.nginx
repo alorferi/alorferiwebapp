@@ -1,4 +1,6 @@
-# Include inside the alorferi.com HTTPS server. Route the homepage through PHP too.
+# Include inside the alorferi.com HTTPS server with:
+# root /var/www/html/aflsrc/alorferiwebapp/dist;
+# Route the homepage through PHP too.
 location = / {
     try_files /.__reader_seo_entry__ @alorferi_profile;
 }
@@ -9,6 +11,7 @@ location = /index.html { return 301 https://alorferi.com/; }
 location @alorferi_profile {
     include fastcgi_params;
     fastcgi_param SCRIPT_FILENAME /opt/alorferi-reader/profile-shell.php;
+    fastcgi_param ALORFERI_BACKEND_ROOT /var/www/html/aflsrc/alorferibackend;
     fastcgi_pass_request_headers off;
     fastcgi_pass_request_body off;
     fastcgi_param CONTENT_LENGTH "";

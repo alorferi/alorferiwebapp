@@ -2,6 +2,29 @@
 
 Library-based social network built with Vue 3, Pinia, Vue Router, Vite and Tailwind CSS 4.
 
+## Manual production deployment
+
+The [Deploy to Production workflow](.github/workflows/deploy.yml) runs only through **Actions → Deploy to Production → Run workflow**, with `master` selected. It uses the protected `production` environment and deploys that exact commit over SSH. An advanced remote branch, dirty server checkout or divergent history stops the deployment.
+
+Configure these variables in the repository's `production` environment:
+
+- `PRODUCTION_SSH_HOST` and `PRODUCTION_SSH_USER`: the production server and deployment account.
+
+Configure these environment secrets: `PRODUCTION_SSH_KEY` and `PRODUCTION_SSH_KNOWN_HOSTS`. The workflow uses port 22 and verifies the supplied host key, matching the backend workflow's SSH setup.
+
+The server needs a clean `master` checkout at `/var/www/html/aflsrc/alorferiwebapp`, GitHub fetch access, the exact Node version in `.nvmrc`, the npm version in `package.json`, PHP, rsync and curl. The document root is fixed to `/var/www/html/aflsrc/alorferiwebapp/dist`; no `PRODUCTION_WEB_ROOT` variable is needed. The SSH account needs write access to the checkout and `dist`. Install the pinned Node/npm versions once before running the workflow. Install/update the [reader PHP adapter and Nginx integration](docs/profile-sharing.md#sharing-on-plssrv) first; the workflow checks that the installed adapter matches this release.
+
+Deployment installs locked dependencies, runs tests/lint, and builds against `https://dash.alorferi.com` in a temporary directory outside the live `dist`. It copies assets before atomically replacing `dist/index.html`, retaining older hashed assets for existing browser sessions. It seeds `.well-known/` and `app-ads.txt` on first deployment and preserves existing copies. Public homepage and entry-asset checks follow publication; a failure restores the previous index, or removes the failed index on first deployment.
+
+Set this root in the `alorferi.com` Nginx HTTPS server block, alongside the existing reader adapter include:
+
+```nginx
+root /var/www/html/aflsrc/alorferiwebapp/dist;
+include /opt/alorferi-reader/profile-shell.nginx;
+```
+
+Install the updated adapter files, replace the server block's existing root directive with the line above, then run `nginx -t` before reloading Nginx. The PHP adapter uses `/var/www/html/aflsrc/alorferibackend` explicitly through `ALORFERI_BACKEND_ROOT`; it does not infer the backend from the document root's parent.
+
 ## Run locally
 
 Use Node **26.13.1** and npm **12.2.3**. With nvm:
