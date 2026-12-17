@@ -44,7 +44,11 @@ function redirectToCompany(url) {
 }
 let router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [{ path: "/verify-email", name: "verify-email", component: () => import("@/views/auth/VerifyEmail.vue"), meta: { requiresAuth: true } }, {
+  routes: [
+    { path: '/membership-invitations/:token', name: 'membership-invitation', component: () => import('@/views/librarymember/ClaimMembership.vue') },
+    { path: '/libraries/:id/join', name: 'library-join', component: () => import('@/views/librarymember/JoinLibrary.vue'), meta: { requiresAuth: true } },
+    { path: '/libraries/:id/members/:member/fees', name: 'membership-fees', component: () => import('@/views/librarymember/MyMembershipFees.vue'), meta: { requiresAuth: true } },
+    { path: "/verify-email", name: "verify-email", component: () => import("@/views/auth/VerifyEmail.vue"), meta: { requiresAuth: true } }, {
     path: "/",
     name: "home",
     component: Home,

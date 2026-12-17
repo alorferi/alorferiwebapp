@@ -10,7 +10,7 @@
             <span v-else-if="member || pending" class="profile-status" role="status">
                 <i :class="member ? 'fas fa-check' : 'far fa-clock'" aria-hidden="true" />{{ $t(member ? "profilePage.member" : "profilePage.pending") }}
             </span>
-            <button v-else type="button" class="profile-action profile-secondary" @click="guest ? $emit('login') : $emit('join')">
+            <button v-else type="button" class="profile-action profile-secondary" @click="$emit('join')">
                 <i class="fas fa-user-plus" aria-hidden="true" />{{ $t("profilePage.join") }}
             </button>
         </div>

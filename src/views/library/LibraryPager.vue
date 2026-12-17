@@ -4,6 +4,7 @@
         <template #cover><LibraryCoverPhotoWithUpload :library="library" /></template>
         <template #avatar><LibraryLogoWithUpload :library="library" size="128" /></template>
         <template #summary="{ openAbout }">
+            <router-link v-if="membership" class="profile-action my-3" :to="{ name: 'membership-fees', params: { id: library.id, member: membership.id } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
             <section class="profile-summary">
                 <h2>{{ copy.story }}</h2>
                 <p v-if="library.about" class="profile-excerpt">{{ library.about }}</p>

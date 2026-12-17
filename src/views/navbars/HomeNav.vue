@@ -30,7 +30,7 @@
             >
                 <template #trigger
                     ><UserPhoto :user="activeUser" size="32" /><span class="social-account-name">{{
-                        activeUser.first_name
+                        activeUser?.first_name
                     }}</span></template
                 >
                 <router-link class="ui-menu-item social-account-item" :to="myProfilePath(activeUser)">

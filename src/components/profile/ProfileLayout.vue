@@ -26,7 +26,7 @@
                 <ProfileActions :record="record" :library="library" :owner="owner" :title="title" :guest="guest"
                     :member="member" :pending="pending" :manager="manager"
                     @books="select('books', true)" @about="select('about')" @login="login()"
-                    @join="$emit('join')" @followers="followers" @report="$emit('report')" @block="$emit('block')" />
+                    @join="join" @followers="followers" @report="$emit('report')" @block="$emit('block')" />
             </div>
         </article>
         <nav class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
@@ -102,6 +102,7 @@ export default {
     },
     methods: {
         number(value) { return value == null ? "—" : new Intl.NumberFormat(this.$i18n.locale).format(value); },
+        join() { if (this.guest) this.$router.push({ name: 'library-join', params: { id: this.record.id } }); else this.$emit('join'); },
         followers() { if (this.guest) this.login(); else this.$emit("followers"); },
         login(tab) { this.$emit("authenticate", "login", tab); },
         async reveal(focus) {

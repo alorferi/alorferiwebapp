@@ -4,13 +4,13 @@
             v-if="source && !failed"
             :key="source"
             :src="source"
-            :alt="user.first_name || ''"
+            :alt="user?.first_name || ''"
             :style="dimensions"
             class="rounded-full object-cover"
             decoding="async"
             @error="failed = true"
         />
-        <NameCircle v-else :name="user.first_name || user.name || '?'" :size="size" />
+        <NameCircle v-else :name="user?.first_name || user?.name || '?'" :size="size" />
     </span>
 </template>
 <script>
