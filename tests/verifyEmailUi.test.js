@@ -73,7 +73,7 @@ describe('email verification screen', () => {
         expect(wrapper.get('input[type=email]').attributes('disabled')).toBeUndefined();
         await wrapper.findAll('button').find(button => button.text() === 'লগআউট').trigger('click'); await flushPromises();
         expect(stores.auth.logout).toHaveBeenCalledOnce();
-        expect(router.replace).toHaveBeenCalledWith({ name: 'login' });
+        expect(router.replace).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 });

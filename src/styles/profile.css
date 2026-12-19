@@ -95,7 +95,9 @@
 .profile-location i, .profile-summary p i { color: #52806b; margin-right: 8px; }
 .profile-stats { grid-area: stats; display: flex; align-items: center; flex-wrap: wrap; }
 .profile-stats button { min-height: 44px; min-width: 44px; display: grid; text-align: left; color: var(--muted); line-height: 1.3; font-size: 14px; }
-.profile-public .profile-stats button {
+.profile-library .profile-stats { gap:8px; }
+.profile-library .profile-stats button, .profile-library .profile-stats button + button {
+    margin:0; border:0;
     display: inline-flex; align-items: center; gap: 6px; padding: 0 12px;
     background: #f2f6ef; border-radius: 12px; color: var(--pine);
 }
@@ -232,16 +234,34 @@
     .profile-priorities .profile-action i, .profile-utilities .profile-share i { display: none; }
 }
 
-/* Guest library details */
+/* Library information and recent activity */
 .guest-library {
     display:grid; grid-template-columns:minmax(0,35fr) minmax(0,65fr);
-    align-items:start; gap:20px; margin-top:20px;
+    align-items:start; gap:20px;
 }
 .guest-contact { top:136px; }
 .guest-about { margin-bottom:16px; }
 .guest-about p { white-space:pre-line; line-height:1.7; }
 .guest-activity-group + .guest-activity-group { margin-top:24px; }
-.guest-library .guest-activity-group > h3 { font-size:18px; font-weight:650; margin-bottom:14px; }
+.library-section-heading {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;
+}
+.guest-library .library-section-heading h2 { font-size:18px; margin:0; }
+.library-more {
+    display:inline-flex; align-items:center; flex:none; gap:8px; min-height:44px;
+    padding:0 10px; border-radius:10px; color:var(--pine); font-size:15px; font-weight:650;
+}
+.library-more:hover, .library-more:focus-visible { background:#e6f1e8; }
+.library-more i { font-size:13px; }
+.guest-contact .library-sharing {
+    padding:18px 0 0; margin-top:16px; border:0; border-top:1px solid var(--line); border-radius:0;
+}
+.guest-contact .library-sharing h2 { font-size:16px; margin-bottom:6px; }
+.guest-contact .library-sharing .library-about-qr { margin:12px auto; }
+.guest-contact .library-sharing .library-about-button { width:100%; }
+.library-facts { border-top:1px solid var(--line); margin-top:16px; }
+.library-facts summary { cursor:pointer; color:var(--pine); padding:14px 0; font-weight:600; }
+.library-facts dl { gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 @container (width > 760px) {
     .guest-contact.can-stick { position:sticky; }
 }

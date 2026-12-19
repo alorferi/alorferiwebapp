@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import GuestLibrary from "@/components/profile/GuestLibrary.vue";
+import LibraryOverview from "@/components/profile/LibraryOverview.vue";
 import { isLibraryOpen, weeklyHolidays } from "@/components/profile/guestHours";
 
 const hours = { opens: "09:00:00", closes: "18:00:00", timezone: "Asia/Dhaka", off_days: 32 };
@@ -20,7 +20,7 @@ describe("guest library activities", () => {
     });
 
     function screen(public_contacts, get) {
-        return mount(GuestLibrary, {
+        return mount(LibraryOverview, {
             props: { record: { id: "123", name: "Books", public_contacts, email: "hidden@example.org", phone: "123456789", total_books: 0 } },
             global: { stubs: { Loading: true }, mocks: { $t: (key, args) => args?.count ?? key, $n: String, $i18n: { locale: "en" }, $apiServerBaseUrl: "", $axios: { get } } }
         });
@@ -41,7 +41,7 @@ describe("guest library activities", () => {
         expect(wrapper.findAll('.guest-activity-group')[1].findAll('article')).toHaveLength(1);
         await wrapper.get(".guest-book").trigger("click");
         await wrapper.get(".guest-engage button").trigger("click");
-        expect(wrapper.emitted("login")).toEqual([["books"], ["posts"]]);
+        expect(wrapper.emitted("select")).toEqual([["books"], ["posts"]]);
         expect(get).toHaveBeenCalledOnce();
         expect(get).toHaveBeenCalledWith("/api/public/libraries/123/activities", expect.objectContaining({ headers: { Authorization: null } }));
         wrapper.unmount();
@@ -56,7 +56,7 @@ describe("guest library activities", () => {
         expect(wrapper.find("aside a").exists()).toBe(false);
         expect(wrapper.html()).not.toMatch(/hidden@example.org|123456789/);
         await intro.get("button").trigger("click");
-        expect(wrapper.emitted("login")).toEqual([["about"]]);
+        expect(wrapper.emitted("select")).toEqual([["about"]]);
         wrapper.unmount();
     });
 
@@ -86,7 +86,7 @@ describe("guest library activities", () => {
             { type: "book", title: "Book " + i }, { type: "post", excerpt: "Post " + i }
         ]).flat();
         const get = vi.fn();
-        const wrapper = mount(GuestLibrary, {
+        const wrapper = mount(LibraryOverview, {
             props: { record: { id: "123", name: "Books", public_contacts: {}, public_activities: cards } },
             global: { mocks: { $t: key => key, $i18n: { locale: "en" }, $axios: { get } } }
         });
@@ -97,9 +97,44 @@ describe("guest library activities", () => {
         wrapper.unmount();
     });
 
+    it("uses the same overview for signed-in details, sharing and both full sections", async () => {
+        const record = {
+            id: "123", name: "Books", public_username: "library.name", public_activities: [],
+            email: "member@example.test", email_verified_at: "2026-12-19",
+            address: { village: "Village" }, opening_time_at: "09:00", closing_time_at: "18:00",
+            TIMEZONE: "Asia/Dhaka", location: { lat: 23, lon: 90 }
+        };
+        const wrapper = mount(LibraryOverview, {
+            props: { record, signedIn: true },
+            global: { mocks: { $t: key => key, $i18n: { locale: "en" } } }
+        });
+        await flushPromises();
+        expect(wrapper.get(".guest-hours").text()).toContain("9:00");
+        expect(wrapper.get(".library-about-verified").text()).toContain("Verified");
+        expect(wrapper.get(".guest-contact a[href^='mailto:']").attributes("href")).toBe("mailto:member%40example.test");
+        expect(wrapper.get(".guest-contact .contact-row + .library-sharing #library-share-link").element.value)
+            .toBe("https://alorferi.com/library.name");
+        expect(wrapper.findAll(".library-section-heading h2").map(h => h.text()))
+            .toEqual(["publicLibrary.recentBooks", "publicLibrary.recentPosts"]);
+        for (const more of wrapper.findAll(".library-more")) await more.trigger("click");
+        expect(wrapper.emitted("select")).toEqual([["books"], ["posts"]]);
+        wrapper.unmount();
+    });
+
+    it.each(["made_private_at", "locked_at"])("omits sharing and public activity requests when %s is set", key => {
+        const get = vi.fn();
+        const wrapper = mount(LibraryOverview, {
+            props: { record: { id: "123", name: "Books", [key]: "today" }, signedIn: true },
+            global: { mocks: { $t: name => name, $i18n: { locale: "en" }, $axios: { get } } }
+        });
+        expect(wrapper.find(".library-sharing").exists()).toBe(false);
+        expect(get).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
     it("expands the public introduction without login and never renders it as HTML", async () => {
         const about = "বই পড়ি...\nনিজেকে আলোকিত করি। " + "পরিচিতি ".repeat(40) + "<img src=x onerror=alert(1)>";
-        const wrapper = mount(GuestLibrary, {
+        const wrapper = mount(LibraryOverview, {
             props: { record: { id: "123", name: "Books", about, public_contacts: { mobile: "01774565931" }, public_activities: [] } },
             global: { mocks: { $t: key => key, $i18n: { locale: "bn" } } }
         });
@@ -112,7 +147,7 @@ describe("guest library activities", () => {
         await toggle.trigger('click');
         expect(toggle.attributes('aria-expanded')).toBe('true');
         expect(wrapper.get('#guest-library-about').classes()).not.toContain('profile-excerpt');
-        expect(wrapper.emitted('login')).toBeUndefined();
+        expect(wrapper.emitted('select')).toBeUndefined();
         wrapper.unmount();
     });
 });

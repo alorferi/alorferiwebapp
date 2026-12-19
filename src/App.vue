@@ -5,7 +5,7 @@
         </nav>
         <nav v-else class="flex min-h-[56px] items-center py-2 fixed inset-x-0 top-0 z-50 app-navbar"
              :class="$route.meta.publicProfile ? 'sm:px-4' : 'px-4'">
-            <div class="app-container"><GuestNav @authenticate="openProfileAuth" /></div>
+            <div class="app-container"><GuestNav @authenticate="openAuth" /></div>
         </nav>
         <a v-if="isLoggedIn" class="social-skip" href="#social-main">{{ $t("social.skip") }} ↓</a>
         <div class="app-content" :class="isLoggedIn ? 'social-app-content' : 'app-container mt-[70px]'">
@@ -24,21 +24,29 @@
                             ><i class="fas fa-plus" aria-hidden="true"></i>{{ $t("social.createLibrary") }}</router-link
                         >
                     </PageHeading>
-                    <router-view v-if="!($route.meta.publicProfile && $stores.user.activeUser?.requires_email_verification)" :key="$route.path" />
+                    <router-view v-if="!$stores.user.activeUser?.requires_email_verification" :key="$route.path" />
                     <BottomBar v-if="$route.name !== 'home'" compact />
                 </main>
             </div>
-            <PublicProfile v-else-if="!isLoggedIn && $route.meta.publicProfile" :key="$route.path" @authenticate="openProfileAuth" />
-            <div v-else><router-view /></div>
+            <PublicProfile v-else-if="!isLoggedIn && $route.meta.publicProfile" :key="$route.path" @authenticate="openAuth" />
+            <main v-else-if="!isLoggedIn && $route.meta.requiresAuth" class="ui-card ui-empty-state">
+                <h1>{{ $t("authRequired") }}</h1>
+                <div class="mt-4 flex flex-wrap justify-center gap-3">
+                    <button type="button" class="ui-button ui-button-primary" @click="openAuth('login')">{{ $t('login') }}</button>
+                    <button type="button" class="ui-button ui-button-outline-primary" @click="openAuth('register')">{{ $t('sign_up') }}</button>
+                </div>
+            </main>
+            <!-- The visitor homepage already contains a full login form. -->
+            <div v-else-if="!authDialog || $route.name !== 'home'"><router-view /></div>
             <UiModal
-                v-if="!isLoggedIn && $route.meta.publicProfile"
-                :model-value="!!profileAuth"
-                :title="$t(profileAuth === 'register' ? 'sign_up' : 'login')"
+                v-if="!isLoggedIn"
+                :model-value="!!authDialog"
+                :title="$t(authDialog === 'register' ? 'sign_up' : 'login')"
                 centered hide-footer
-                @update:model-value="profileAuth = null"
+                @update:model-value="authDialog = null"
             >
-                <Welcome v-if="profileAuth === 'login'" embedded :target-tab="profileTab" @switch-form="profileAuth = 'register'" />
-                <Register v-else-if="profileAuth === 'register'" embedded :target-tab="profileTab" @switch-form="profileAuth = 'login'" />
+                <Welcome v-if="authDialog === 'login'" embedded :target-tab="targetTab" @switch-form="authDialog = 'register'" />
+                <Register v-else-if="authDialog === 'register'" embedded :target-tab="targetTab" @switch-form="authDialog = 'login'" />
             </UiModal>
             <BottomBar v-if="!isLoggedIn" :compact="!!$route.meta.publicProfile" />
         </div>
@@ -79,8 +87,8 @@ export default {
   },
   data() {
     return {
-      profileAuth: null,
-      profileTab: null,
+      authDialog: !this.$stores.auth.isLoggedIn && this.$route.meta.requiresAuth ? "login" : null,
+      targetTab: null,
       menuOpen: false,
       typing: false
     };
@@ -137,7 +145,8 @@ export default {
       }
     },
     $route(to, from) {
-      this.profileAuth = null;
+      this.authDialog = !this.isLoggedIn && to.meta.requiresAuth ? "login" : null;
+      this.targetTab = null;
       this.menuOpen = false;
       this.typing = false;
       if (to.path !== from.path) this.$stores.pageTitle.profileKind = null;
@@ -145,7 +154,8 @@ export default {
       if (to.path !== from.path) this.$nextTick(() => window.scrollTo(0, 0));
     },
     isLoggedIn(value) {
-      this.profileAuth = null;
+      this.authDialog = value ? null : "login";
+      this.targetTab = null;
       if (!value) {
         this.menuOpen = false;
         this.typing = false;
@@ -154,9 +164,9 @@ export default {
   },
   methods: {
     seoPage(route) { return route.name === 'home' || route.name === 'libraries' || route.meta.publicProfile; },
-    openProfileAuth(mode, tab = null) {
-      this.profileTab = tab;
-      this.profileAuth = mode;
+    openAuth(mode, tab = null) {
+      this.targetTab = tab;
+      this.authDialog = mode;
     },
     bottomActive(name) {
       if (this.$route.name === "unique-name") return name === this.$stores.pageTitle.profileKind;

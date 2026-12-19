@@ -131,17 +131,23 @@ export const useAuthStore = defineStore("auth", {
         });
       });
     },
-    logout() {
-      const appStores = useStores();
-      return new Promise(resolve => {
-        appStores.post.clearPostsResponse();
-        appStores.follower.setFollowingSource(null);
-        appStores.auth.applyLogout();
-        localStorage.removeItem("token");
-        localStorage.removeItem("otc_token");
-        delete axios.defaults.headers.common["Authorization"];
-        resolve();
-      });
+    async logout() {
+      const stores = useStores();
+      this.applyLogout();
+      this.otc_token = null;
+      delete axios.defaults.headers.common.Authorization;
+      // Pinia initializers read these keys again on reset.
+      for (const key of ["token", "otc_token", "user", "activeUser", "activeUserCoverUrl",
+        "library", "libraryBook", "libraryBookIssue", "libraryMember", "activeLibraryMember",
+        "myLibraryMembership", "myLibraryMemberRequest", "myCourseOrder", "course", "myCart"]) {
+        localStorage.removeItem(key);
+      }
+      for (const [name, store] of Object.entries(stores)) {
+        if (!["auth", "language", "pageTitle", "post"].includes(name)) store.$reset();
+      }
+      // Keep the increasing generation so old pages cannot join a new feed.
+      stores.post.clearPostsResponse();
+      stores.post.setPost(null);
     }
   }
 });

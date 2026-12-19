@@ -43,7 +43,7 @@
                     <i class="fas fa-graduation-cap" aria-hidden="true"></i><span>{{ $t("social.myCourses") }}</span>
                 </router-link>
                 <div class="ui-menu-separator"></div>
-                <button type="button" class="ui-menu-item social-account-item" @click="logoutMe">
+                <button type="button" class="ui-menu-item social-account-item" @click="$stores.auth.logout()">
                     <i class="fas fa-sign-out-alt" aria-hidden="true"></i><span>{{ $t("logout") }}</span>
                 </button>
             </UiDropdown>
@@ -66,14 +66,6 @@ export default {
   computed: {
     activeUser() {
       return this.$stores.user.activeUser;
-    }
-  },
-  methods: {
-    async logoutMe() {
-      await this.$stores.auth.logout();
-      this.$router.push({
-        name: "home"
-      }).catch(() => {});
     }
   }
 };

@@ -73,7 +73,7 @@ describe('Library About', () => {
     it('provides a selected link fallback if clipboard access fails', async () => {
         const { wrapper } = screen();
         vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
-        await wrapper.vm.copyLink(); await flushPromises();
+        await wrapper.get('.library-sharing .library-about-button').trigger('click'); await flushPromises();
         expect(wrapper.get('[role=status]').text()).toContain('selected');
         expect(wrapper.get('#library-share-link').element.value).toContain('/libraries/library-one');
         vi.unstubAllGlobals();

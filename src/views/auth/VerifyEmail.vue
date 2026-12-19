@@ -110,7 +110,7 @@ export default {
         },
         edit() { this.challenge = null; this.code = ''; this.message = ''; },
         cancelEdit() { this.edit(); this.editing = false; this.email = this.currentEmail; },
-        async logout() { await this.$stores.auth.logout(); await this.$router.replace({ name: 'login' }); }
+        async logout() { await this.$stores.auth.logout(); }
     }
 };
 </script>

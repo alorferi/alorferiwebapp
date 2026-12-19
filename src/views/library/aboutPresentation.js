@@ -33,3 +33,15 @@ export function foundedDate(value, locale) {
     const parsed = new Date(Date.UTC(Number(date[1]), Number(date[2]) - 1, Number(date[3])));
     return Number.isNaN(parsed.getTime()) ? null : new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(parsed);
 }
+
+export function libraryFacts(record, locale, includeShelves = true) {
+    const copy = aboutText[locale] || aboutText.en;
+    const number = value => value == null || value === '' ? '—' : new Intl.NumberFormat(locale).format(Number(value));
+    return [
+        ...(includeShelves ? [{ label: copy.shelves, value: number(record.total_bookshelves) }] : []),
+        { label: copy.founded, value: foundedDate(record.founded_at, locale) },
+        { label: copy.registration, value: record.govt_reg_no },
+        { label: copy.postCode, value: record.address?.post_code },
+        { label: copy.newspapers, value: record.total_news_papers == null ? null : number(record.total_news_papers) }
+    ];
+}

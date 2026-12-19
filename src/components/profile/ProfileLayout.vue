@@ -31,12 +31,22 @@
         </article>
         <nav class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
             <button v-for="tab in tabs" :key="tab" type="button" class="ui-nav-link" :data-tab="tab"
-                :aria-current="!guest && active === tab ? 'page' : undefined" @click="select(tab)">
+                :aria-current="active === tab && (!guest || library) ? 'page' : undefined" @click="select(tab)">
                 <i :class="'fas fa-' + icons[tab]" aria-hidden="true" />
-                {{ $t(tab === 'posts' ? 'preview.posts' : 'social.' + tab) }}
+                {{ $t(tab === 'posts' ? 'preview.posts' : library && tab === 'about' ? 'publicLibrary.info' : 'social.' + tab) }}
             </button>
         </nav>
-        <GuestLibrary v-if="guest && library" :record="record" @login="login" />
+        <div v-if="library || !guest" ref="content" class="profile-content">
+            <LibraryOverview v-if="library && active === 'about'" :record="record" :signed-in="!guest"
+                @select="guest ? login($event) : select($event)">
+                <slot v-if="!guest" name="library-details" />
+            </LibraryOverview>
+            <div v-else-if="active === 'posts'" class="profile-timeline">
+                <aside><slot name="summary" :open-about="() => select('about')" /></aside>
+                <div class="profile-posts"><slot name="posts" /></div>
+            </div>
+            <slot v-else :name="active" />
+        </div>
         <section v-if="guest" class="profile-invite">
             <span class="profile-lock"><i class="fas fa-lock" aria-hidden="true" /></span>
             <h2>{{ $t(library ? "preview.library" : "preview.reader") }}</h2>
@@ -45,17 +55,10 @@
                 <button type="button" class="profile-action" @click="$emit('authenticate', 'register')">{{ $t("create_new_account") }}</button>
             </div>
         </section>
-        <div v-else ref="content" class="profile-content">
-            <div v-if="active === 'posts'" class="profile-timeline">
-                <aside><slot name="summary" :open-about="() => select('about')" /></aside>
-                <div class="profile-posts"><slot name="posts" /></div>
-            </div>
-            <slot v-else :name="active" />
-        </div>
     </div>
 </template>
 <script>
-import GuestLibrary from "./GuestLibrary.vue";
+import LibraryOverview from "./LibraryOverview.vue";
 import ProfileCover from "./ProfileCover.vue";
 import ProfileActions from "./ProfileActions.vue";
 import { addressText } from "@/views/library/aboutPresentation";
@@ -63,7 +66,7 @@ import brand from "@/assets/images/defaults/alorferi_logo_brand.png";
 import "@/styles/profile.css";
 
 export default {
-    components: { ProfileCover, ProfileActions, GuestLibrary },
+    components: { ProfileCover, ProfileActions, LibraryOverview },
     props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
     emits: ["authenticate", "join", "followers", "following", "report", "block"],
     data: () => ({ brand, failed: false, icons: { posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
@@ -80,8 +83,11 @@ export default {
             const { village, police_station, district } = this.record.address;
             return addressText({ village: village || police_station?.name, district });
         },
-        tabs() { return this.library ? ["posts", "books", "members", "about"] : ["posts", "about"]; },
-        active() { return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : "posts"; },
+        tabs() { return this.library ? ["about", "posts", "books", "members"] : ["posts", "about"]; },
+        active() {
+            if (this.guest && this.library) return "about";
+            return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : this.tabs[0];
+        },
         statistics() {
             const stats = [];
             if (this.library) {
@@ -98,7 +104,7 @@ export default {
     mounted() {
         this.$stores.pageTitle.profileKind = this.library ? "libraries" : "users";
         this.$stores.pageTitle.setPageTitle(this.title);
-        if (!this.guest && this.active !== "posts") this.reveal(this.active === "books");
+        if (!this.guest && this.active !== this.tabs[0]) this.reveal(this.active === "books");
     },
     methods: {
         number(value) { return value == null ? "—" : new Intl.NumberFormat(this.$i18n.locale).format(value); },
@@ -115,10 +121,10 @@ export default {
             }
         },
         async select(tab, focus = false) {
-            if (this.guest) return this.login(tab);
-            if (this.active !== tab) {
-                const query = { ...this.$route.query, tab: tab === "posts" ? undefined : tab };
-                await this.$router.replace({ path: this.$route.path, query });
+            if (this.guest && !(this.library && tab === "about")) return this.login(tab);
+            if (this.active !== tab || (this.guest && this.$route.query.tab)) {
+                const query = { ...this.$route.query, tab: tab === this.tabs[0] ? undefined : tab };
+                await this.$router.replace({ path: this.$route.path, query, hash: this.$route.hash });
             }
             this.reveal(focus);
         }

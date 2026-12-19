@@ -1,5 +1,7 @@
 {
+  "authRequired": "Log in to view this page",
   "publicLibrary": {
+    "info": "Info",
     "about": "About this library",
     "less": "Show less",
     "recentBooks": "Recently added books",
@@ -8,7 +10,6 @@
     "noPosts": "No recent posts to show.",
     "contacts": "About & contact",
     "loginDetails": "Log in to see details",
-    "noActivity": "No recent activity to show.",
     "open": "Open now",
     "closed": "Closed now",
     "opens": "Opens at",
@@ -25,7 +26,6 @@
     "email": "Email",
     "website": "Website",
     "facebook": "Facebook page",
-    "recent": "Recent activity",
     "book": "New book",
     "update": "Library post"
   },
