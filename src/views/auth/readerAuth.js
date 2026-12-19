@@ -299,11 +299,14 @@ export default {
       localStorage.setItem("token", JSON.stringify(token));
       this.$axios.defaults.headers.common.Authorization = "Bearer "+token;
       this.clearSecrets();
-      const destination = this.embedded
-        ? this.$router.resolve({ path: this.$route.path, query: { ...this.$route.query, tab: this.targetTab || this.$route.query.tab }, hash: this.$route.hash }).fullPath
-        : returnDestination(this.$route.query.from);
+      let destination = this.embedded ? this.$route.fullPath : returnDestination(this.$route.query.from);
+      if (this.embedded && this.targetTab) {
+        destination = this.$router.resolve({
+          path: this.$route.path, query: { ...this.$route.query, tab: this.targetTab }, hash: this.$route.hash
+        }).fullPath;
+      }
       this.$stores.auth.setToken(token);
-      if (this.embedded && user.requires_email_verification) {
+      if (this.embedded && user.requires_email_verification && this.$route.name !== "verify-email") {
         await this.$router.replace({ name: "verify-email", query: { from: destination } });
         return;
       }

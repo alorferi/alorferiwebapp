@@ -55,6 +55,22 @@ describe('native Pinia stores', () => {
             expect(stores.post.postsPaging.generation).toBeGreaterThan(generation);
         } finally { api.defaults.adapter = previous; }
     });
+    it('clears cached identity and permissions without resetting language on logout', async () => {
+        stores.language.setActiveLanguage('en');
+        stores.user.setActiveUser({ id: 'previous' });
+        stores.user.setActiveUserCoverUrl('cover');
+        stores.libraryMember.setMyLibraryMembership({ id: 'private' });
+        stores.libraryMemberRequest.setMyLibraryMemberRequest({ id: 'pending' });
+        localStorage.setItem('myLibraryMembership', '{"id":"private"}');
+        await stores.auth.logout();
+        for (const current of [stores, freshStores()]) {
+            expect(current.user.activeUser).toBeNull();
+            expect(current.user.activeUserCoverUrl).toBeNull();
+            expect(current.libraryMember.myLibraryMembership).toBeNull();
+            expect(current.libraryMemberRequest.myLibraryMemberRequest).toBeNull();
+            expect(current.language.activeLanguage).toBe('en');
+        }
+    });
     it('deduplicates cart entries', () => {
         stores.myCart.addProductToCart({ id: 4, name: 'Book' });
         stores.myCart.addProductToCart({ id: 4, name: 'Book' });

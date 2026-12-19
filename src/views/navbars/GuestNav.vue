@@ -1,11 +1,11 @@
 <template>
     <div class="flex w-full flex-wrap items-center">
-        <router-link :to="{ name: 'home' }" class="inline-flex min-h-11 items-center" :class="isPublicProfile ? 'mr-auto' : 'mr-4'">
+        <router-link :to="{ name: 'home' }" class="inline-flex min-h-11 items-center" :class="compactAuth ? 'mr-auto' : 'mr-4'">
             <img src="@/assets/images/defaults/alorferi_logo_brand.png" style="width: 40px" alt="Alor Feri logo" />
         </router-link>
 
         <button
-            v-if="!isPublicProfile"
+            v-if="!compactAuth"
             class="ui-mobile-toggle"
             type="button"
             @click="navOpen = !navOpen"
@@ -16,7 +16,7 @@
             <span aria-hidden="true">☰</span>
         </button>
 
-        <div v-if="isPublicProfile" class="guest-profile-actions flex items-center gap-1 min-[360px]:gap-2 sm:gap-3">
+        <div v-if="compactAuth" class="guest-profile-actions flex items-center gap-1 min-[360px]:gap-2 sm:gap-3">
             <button type="button" class="ui-button ui-button-primary px-2 text-sm min-[360px]:px-3 sm:px-5 sm:text-base"
                     aria-haspopup="dialog" @click="$emit('authenticate', 'login')">{{ $t("login") }}</button>
             <button type="button" class="ui-button ui-button-outline-primary px-2 text-sm min-[360px]:px-3 sm:px-4 sm:text-base"
@@ -69,10 +69,10 @@
 
             <ul class="m-0 flex list-none flex-col p-0 lg:flex-row lg:items-center ml-auto">
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <router-link class="ui-nav-link" :to="{ name: 'login' }">{{ $t("login") }}</router-link>
+                    <router-link class="ui-nav-link" :to="{ name: 'login', query: { from: $route.fullPath } }">{{ $t("login") }}</router-link>
                 </li>
                 <li class="" style="margin-left: 5px; margin-right: 5px">
-                    <router-link class="ui-nav-link" :to="{ name: 'register' }">{{ $t("sign_up") }}</router-link>
+                    <router-link class="ui-nav-link" :to="{ name: 'register', query: { from: $route.fullPath } }">{{ $t("sign_up") }}</router-link>
                 </li>
                 <li class="">
                     <LanguageToggleButton />
@@ -109,8 +109,8 @@ export default {
     };
   },
   computed: {
-    isPublicProfile() {
-      return !!this.$route.meta.publicProfile;
+    compactAuth() {
+      return !!(this.$route.meta.publicProfile || this.$route.meta.requiresAuth);
     },
     myCart() {
       return this.$stores.myCart.myCart;

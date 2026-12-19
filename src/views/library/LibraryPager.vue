@@ -18,7 +18,18 @@
         <template #posts><LibraryTimeline :library="library" /></template>
         <template #books><ShowLibraryBooks :library="library" /></template>
         <template #members><ShowLibraryMembers :library="library" /></template>
-        <template #about><LibraryAbout :library="library" /></template>
+        <template #library-details>
+            <details class="library-facts">
+                <summary>{{ copy.details }}</summary>
+                <dl class="library-about-facts">
+                    <div v-for="field in facts" :key="field.label">
+                        <dt>{{ field.label }}</dt>
+                        <dd>{{ field.value == null || field.value === '' ? copy.empty : field.value }}</dd>
+                    </div>
+                </dl>
+            </details>
+            <router-link v-if="membership" class="profile-action my-3" :to="{ name: 'membership-fees', params: { id: library.id, member: membership.id } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
+        </template>
     </ProfileLayout>
     <LibraryFollowersModal :show="showFollowers" :library="library" @updateVisibleState="showFollowers = $event" />
     <CreateLibraryMemberRequestModal :showMemberRequestModal="showRequest" :library="library"
@@ -30,16 +41,15 @@ import LibraryLogoWithUpload from "./LibraryLogoWithUpload";
 import LibraryCoverPhotoWithUpload from "./LibraryCoverPhotoWithUpload";
 import LibraryTimeline from "./LibraryTimeline";
 import LibraryBookIssuedHistory from "./LibraryBookIssuedHistory";
-import LibraryAbout from "./LibraryAbout";
 import ShowLibraryBooks from "@/views/librarybook/ShowLibraryBooks";
 import ShowLibraryMembers from "@/views/librarymember/ShowLibraryMembers";
 import CreateLibraryMemberRequestModal from "@/views/librarymember/CreateLibraryMemberRequestModal";
 import LibraryFollowersModal from "@/views/follower/LibraryFollowersModal.vue";
-import { aboutText, addressText, clockTime, emailUrl, phoneUrl } from "./aboutPresentation";
+import { aboutText, addressText, clockTime, emailUrl, libraryFacts, phoneUrl } from "./aboutPresentation";
 
 export default {
     name: "LibraryPager",
-    components: { ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline, LibraryAbout,
+    components: { ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline,
         ShowLibraryMembers, ShowLibraryBooks, LibraryFollowersModal, CreateLibraryMemberRequestModal,
         // Keep the existing dynamic issue-history registration without adding a public tab.
         // eslint-disable-next-line vue/no-unused-components
@@ -51,6 +61,7 @@ export default {
         membership() { return this.getMyLibraryMembership(this.library.id); },
         pending() { return this.requested || this.getMyLibraryMemberRequest(this.library.id); },
         copy() { return aboutText[this.$i18n.locale] || aboutText.en; },
+        facts() { return libraryFacts(this.library, this.$i18n.locale); },
         address() { return addressText(this.library.address); },
         phone() { return phoneUrl(this.library.phone || this.library.mobile); },
         email() { return emailUrl(this.library.email); },

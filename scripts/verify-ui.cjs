@@ -297,6 +297,12 @@ async function main() {
                             { type: "book", title: "Book two", at: "2026-12-11T08:00:00Z" }
                         ] });
                     }
+                    if (pathname === "/api/public/libraries/" + fixtureLibrary.id + "/membership-plans") {
+                        return await replyApi(requestId, 200, {
+                            data: [{ id: "reader", name: "Reader", terms_key: "terms" }],
+                            policy: { id: "policy", title: "Membership", version: 1, policy_text: "Terms", rules_text: "Rules" }
+                        });
+                    }
                     if (pathname.startsWith("/api/public/")) {
                         const library = ["/api/public/profiles/old-library", "/api/public/profiles/cleanup-fixture-library", "/api/public/libraries/" + fixtureLibrary.id].includes(pathname);
                         const reader = ["/api/public/profiles/test.reader", "/api/public/users/" + fixtureReader.id].includes(pathname);
@@ -594,6 +600,8 @@ async function main() {
                             ? { ...fixtureMember, roles: [{ permissions: [{ name: "library_edit" }] }] } : fixtureMember;
                         return await replyApi(requestId, 200, { data: { attributes: member } });
                     }
+                    if (pathname.endsWith("/member-requests/my-request") && scenario.membership === "visitor")
+                        return await replyApi(requestId, 404, {});
                     if (pathname.endsWith("/member-requests/my-request") && scenario.membership === "pending")
                         return await replyApi(requestId, 200, { data: { attributes: fixtureMember } });
                     if (pathname.endsWith("/books") && scenario.emptySearch && new URL(request.url).searchParams.get("term"))
@@ -642,6 +650,9 @@ async function main() {
                             paginated([{ id: fixtureReader.id, attributes: fixtureReader }])
                         );
                     return await replyApi(requestId, 200, paginated([]));
+                } else if (resourceType === "Image" && new URL(request.url).pathname === "/libraries/" + fixtureLibrary.id + "/cover-photo") {
+                    // Match the empty image response for a library with no uploaded cover.
+                    await send("Fetch.fulfillRequest", { requestId, responseCode: 200, body: "" });
                 } else if (resourceType === "Image" && new URL(request.url).pathname.startsWith("/course-fixtures/")) {
                     courseImageRequests.push(request.url);
                     const found = ["relative.png", "relative-no-slash.png", "absolute.png", "recovered.png"].includes(
@@ -895,7 +906,7 @@ async function main() {
         await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "header login");
         await loginValues();
         await submitLogin();
-        await waitFor("document.querySelector('.profile-tabs [data-tab=about][aria-current]')", "authenticated About");
+        await waitFor("document.querySelector('.social-main .profile-tabs [data-tab=about][aria-current]')", "authenticated About");
         assert.equal(await evaluate("location.pathname + location.search"), route);
         assert(!await evaluate("document.querySelector('.guest-profile-actions')"));
     });
@@ -916,6 +927,80 @@ async function main() {
         }
         assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/activities") && r.method === "GET").length, 0);
         assert.equal(requests.slice(requestStart).filter(r => r.path.endsWith("/reader-page") && r.method === "GET").length, 1);
+    });
+    await check("library information, QR and More preserve the library through logout and a second login", async () => {
+        await reset({ aliases: true }, "", "bn");
+        const path = "/cleanup-fixture-library";
+        const url = base + path + "?source=share#library";
+        await navigate(url);
+        for (const signedIn of [false, true]) {
+            await waitFor("document.querySelectorAll('.guest-card').length === 3 && document.querySelector('.guest-contact .library-about-qr')?.naturalWidth > 0", "library overview");
+            assert.equal(await evaluate("document.querySelector('.profile-tabs [aria-current]').innerText.trim()"), "তথ্য");
+            assert.equal(await evaluate("document.querySelector('#library-share-link').value"), "https://alorferi.com" + path);
+            assert.equal(await evaluate("document.body.innerText.includes('সাম্প্রতিক কার্যক্রম')"), false);
+            assert.equal(await evaluate("document.querySelectorAll('.library-more').length"), 2);
+            assert.equal(await evaluate("document.body.innerText.includes('library@example.test')"), signedIn);
+            await evaluate("window.scrollTo(0, 0)");
+            for (const width of [320, 1366]) {
+                await resize(width, 900);
+                assert(await evaluate("document.documentElement.scrollWidth <= innerWidth"));
+                if (width === 1366 || signedIn) await screenshot("library-info-" + (signedIn ? "signed" : "guest") + "-" + width);
+            }
+            await evaluate("document.querySelectorAll('.library-more')[1].click()");
+            if (!signedIn) {
+                await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "More login");
+                await loginValues();
+                await submitLogin();
+            }
+            await waitFor("document.querySelector('.post-feed') && location.search.includes('tab=posts')", "all posts");
+            if (signedIn) break;
+            const postsUrl = await evaluate("location.href");
+            assert.equal(postsUrl, base + path + "?source=share&tab=posts#library");
+            await evaluate("document.querySelector('#navbarDropdown').click()");
+            await evaluate("document.querySelector(" + JSON.stringify(await logoutSelector()) + ").click()");
+            await waitFor("document.querySelector('[role=dialog] #reader-login-username') && document.querySelector('.guest-library')", "logout over public info");
+            assert.equal(await evaluate("location.href"), postsUrl);
+            assert(!await evaluate("document.querySelector('.post-feed') || localStorage.getItem('activeUser')"));
+            await evaluate("document.querySelector('.reader-create-button').click()");
+            await waitFor("document.querySelector('[role=dialog] #reader-first-name')", "switch to signup");
+            await evaluate("document.querySelector('.reader-create-button').click()");
+            await waitFor("document.querySelector('#reader-login-username')", "switch back to login");
+            await loginValues();
+            await submitLogin();
+            await waitFor("document.querySelector('.post-feed')", "resume posts");
+            assert.equal(await evaluate("location.href"), postsUrl);
+            await evaluate("document.querySelector('[data-tab=about]').click()");
+            await waitFor("document.querySelector('.guest-library')", "back to info");
+            assert.equal(await evaluate("location.href"), url);
+        }
+        await evaluate("document.querySelector('[data-tab=about]').click()");
+        await waitFor("document.querySelector('.library-more')", "more books");
+        await evaluate("document.querySelector('.library-more').click()");
+        await waitFor("document.querySelector('.profile-directory') && location.search.includes('tab=books')", "book directory");
+    });
+    await check("logout hides protected content and resumes the same page after dismissal and login", async () => {
+        await reset();
+        await loginValues();
+        await submitLogin();
+        await waitFeed();
+        const url = base + "/users?term=reader#list";
+        await navigate(url);
+        await waitFor("document.querySelector('.social-layout #social-main')", "protected readers");
+        await evaluate("document.querySelector('#navbarDropdown').click()");
+        await evaluate("document.querySelector(" + JSON.stringify(await logoutSelector()) + ").click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "protected logout");
+        await reloadPage();
+        await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "protected page after reload");
+        await press("Escape");
+        await waitFor("!document.querySelector('[role=dialog]')", "dismiss login");
+        assert.equal(await evaluate("location.href"), url);
+        assert(!await evaluate("document.querySelector('.social-layout')"));
+        await evaluate("document.querySelector('main .ui-button-primary').click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-login-username')", "reopen login");
+        await loginValues();
+        await submitLogin();
+        await waitFor("document.querySelector('.social-layout #social-main')", "resume readers");
+        assert.equal(await evaluate("location.href"), url);
     });
     await check("guest introduction stays beside activity on desktop, stacks on mobile and opens About after login", async () => {
         for (const lang of ["bn", "en"]) {
@@ -945,7 +1030,7 @@ async function main() {
         await waitFor("document.querySelector('#reader-login-username')", "introduction login");
         await loginValues();
         await submitLogin();
-        await waitFor("document.querySelector('.profile-tabs [data-tab=about][aria-current]')", "library About");
+        await waitFor("document.querySelector('.social-main .profile-tabs [data-tab=about][aria-current]')", "library About");
         assert.equal(await evaluate("location.search"), "?tab=about");
     });
     await check("current username replaces ID and historical links, preserving sections and QR targets", async () => {
@@ -1267,10 +1352,10 @@ async function main() {
             assert.equal(count("/api/auth/login"), 0);
             assert.equal(await evaluate("document.activeElement.id"), "reader-login-username");
             await signupValues();
-            await setInputs({ "reader-dob": "" });
+            await setInputs({ "reader-signup-username": "" });
             await submitSignup();
             assert.equal(count("/api/auth/register-with-username"), 0);
-            assert.equal(await evaluate("document.activeElement.id"), "reader-dob");
+            assert.equal(await evaluate("document.activeElement.id"), "reader-signup-username");
         });
         await check("invalid credentials show a localized error without losing input", async () => {
             await reset({ login: "invalid" });
@@ -1542,7 +1627,7 @@ async function main() {
     const postSources = [
         { route: "/", source: "/api/posts", action: "fetchPostFeed", payload: {} },
         {
-            route: "/libraries/" + fixtureLibrary.id,
+            route: "/libraries/" + fixtureLibrary.id + "?tab=posts",
             source: "/api/libraries/" + fixtureLibrary.id + "/posts",
             action: "fetchLibraryPosts",
             payload: { overhead: { library: fixtureLibrary } },
@@ -1866,7 +1951,7 @@ async function main() {
         await loginValues();
         await submitLogin();
         await waitFeed();
-        await navigate(base + "/libraries/" + fixtureLibrary.id);
+        await navigate(base + "/libraries/" + fixtureLibrary.id + "?tab=posts");
         await waitFor(
             "document.body.innerText.includes('Cleanup Fixture Library') && document.body.innerText.includes('No discussion found.')",
             "library timeline"
@@ -1887,7 +1972,7 @@ async function main() {
             "document.body.innerText.includes('MEMBER-CLEANUP-1') && document.body.innerText.includes('Cleanup Member')",
             "dynamic member row"
         );
-        await clickTab("About");
+        await clickTab("Info");
         await waitFor(
             "document.body.innerText.includes('A library kept working after unused-file cleanup.')",
             "library about tab"
@@ -1973,8 +2058,8 @@ async function main() {
     }
     async function expectLoggedOut() {
         await waitFor(
-            "document.querySelector('.reader-login-card') && location.pathname==='/'",
-            "visitor homepage after logout"
+            "document.querySelector('[role=dialog] .reader-login-card') && location.pathname==='/'",
+            "logout dialog on homepage"
         );
         assert.equal(await evaluate(app + ".$testStore.getters.isLoggedIn"), false);
         assert.equal(await evaluate("localStorage.getItem('token')"), null);
@@ -2861,7 +2946,7 @@ async function main() {
         ["UploadLibraryLogoModal", { library: fixtureLibrary }],
         [
             "CreateLibraryMemberRequestModal",
-            { library: fixtureLibrary },
+            { library: { ...fixtureLibrary, id: String(fixtureLibrary.id) } },
             "showMemberRequestModal",
             "onUpdateVisibleState",
         ],
@@ -3037,23 +3122,36 @@ async function main() {
         }
     );
     await check("membership consent and request failure keep the dialog open for retry", async () => {
+        scenario.membership = "visitor";
         await mountModal(
             "CreateLibraryMemberRequestModal",
-            { library: fixtureLibrary },
+            { library: { ...fixtureLibrary, id: String(fixtureLibrary.id) } },
             "showMemberRequestModal",
             "onUpdateVisibleState"
         );
-        await confirmModal();
-        assert.equal(await evaluate("qaCalls.length"), 0);
-        await evaluate("document.querySelector('#iAgreeCheckbox').click();qaFail=true");
-        await confirmModal();
-        await waitFor(
-            "document.querySelector('[role=dialog] [role=alert]').innerText.includes('Fixture request failed')",
-            "membership error"
-        );
+        await waitFor("document.querySelector('[role=dialog] [name=member-plan]')", "membership plan");
+        await evaluate(`Object.assign(qaHost.$stores.user.activeUser, {
+            email: "reader@example.test", email_verified_at: "2026-12-01"
+        })`);
+        const submit = "document.querySelector('[role=dialog] [name=member-plan]').form.requestSubmit()";
+        const calls = "qaCalls.filter(c => c.type === 'createLibraryMemberRequest').length";
+        await evaluate(`(() => {
+            const plan = document.querySelector('[role=dialog] [name=member-plan]');
+            const address = plan.form.querySelector('textarea');
+            address.value = "Dhaka";
+            address.dispatchEvent(new Event("input", { bubbles: true }));
+            plan.click();
+        })()`);
+        await evaluate(submit);
+        assert.equal(await evaluate(calls), 0);
+        await evaluate("document.querySelector('[role=dialog] input[type=checkbox]').click();qaFail=true");
+        await evaluate(submit);
+        await waitFor("document.querySelector('[role=dialog] [role=alert]')?.innerText.includes('Fixture request failed')", "membership error");
         await evaluate("qaFail=false");
-        await confirmModal();
-        await waitFor("!document.querySelector('[role=dialog]')", "membership retry");
+        await evaluate(submit);
+        await waitFor("document.querySelector('[role=dialog] [role=status]')?.innerText.includes('waiting for librarian approval')", "membership retry");
+        assert.equal(await evaluate(calls), 2);
+        await closeModal();
         await mountModal("AskForOtcModal", { durationInSeconds: 30 }, "showOtcModal", "onUpdateVisibleState");
         await evaluate(
             "(() => {const i=document.querySelector('#ot-code-input');i.value='012345';i.dispatchEvent(new Event('input',{bubbles:true}));})()"

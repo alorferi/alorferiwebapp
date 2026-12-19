@@ -24,47 +24,44 @@
                 <aside class="library-about-side" :aria-label="copy.location">
                     <section class="library-about-panel" aria-labelledby="library-about-location-title"><h2 id="library-about-location-title"><span><i class="fas fa-map-marker-alt" aria-hidden="true" /></span>{{ copy.location }}</h2><p class="library-about-location">{{ address || copy.noAddress }}</p><a v-if="map" class="library-about-button" :href="map" target="_blank" rel="noopener noreferrer">{{ copy.map }} <span aria-hidden="true">↗</span></a></section>
                     <section class="library-about-panel" aria-labelledby="library-about-hours-title"><h2 id="library-about-hours-title"><span><i class="fas fa-clock" aria-hidden="true" /></span>{{ copy.schedule }}</h2><dl class="library-about-facts library-about-hours"><div v-for="field in hours" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value || copy.empty }}</dd></div></dl><p class="library-about-note">{{ copy.visitHint }}</p></section>
-                    <section v-if="!record.made_private_at && !record.locked_at" class="library-about-panel" aria-labelledby="library-about-share-title"><h2 id="library-about-share-title"><span><i class="fas fa-qrcode" aria-hidden="true" /></span>{{ copy.share }}</h2><p class="library-about-note">{{ copy.scan }}</p><button v-if="!qrFailed" type="button" class="library-qr-toggle" :aria-label="copy.qr" :aria-pressed="enlarged" @click="enlarged = !enlarged"><img class="library-about-qr" :src="qrUrl" :width="enlarged ? 294 : 144" :height="enlarged ? 294 : 144" :alt="copy.qr" @error="qrFailed = true" /></button><p v-else class="library-about-empty">{{ copy.qrError }}</p><label for="library-share-link" class="library-about-link-label">{{ copy.link }}</label><input id="library-share-link" ref="shareInput" class="library-about-share-input" :value="publicUrl" readonly @focus="$event.target.select()" /><button class="library-about-button" type="button" @click="copyLink"><i class="far fa-copy" aria-hidden="true" /> {{ copy.copy }}</button><p class="library-about-status" role="status">{{ copyStatus }}</p></section>
+                    <LibraryQr :key="record.id" :record="record" />
                 </aside>
             </div>
         </template>
     </section>
 </template>
 <script>
-import { canonicalProfile, profilePath, profileShareUrl } from '@/profileLinks';
-import { profileQr } from '@/components/profile/profileQr';
+import { canonicalProfile, profilePath } from '@/profileLinks';
+import LibraryQr from '@/components/profile/LibraryQr.vue';
 import Loading from '@/components/Loading';
-import { aboutText, addressText, clockTime, emailUrl, foundedDate, mapUrl, phoneUrl, websiteUrl } from './aboutPresentation';
+import { aboutText, addressText, clockTime, emailUrl, libraryFacts, mapUrl, phoneUrl, websiteUrl } from './aboutPresentation';
 import '@/styles/library-about.css';
 export default {
-    name: 'LibraryAbout', components: { Loading }, props: { library: Object },
-    data() { return { loading: !this.library, error: false, expanded: false, logoFailed: false, qrFailed: false, enlarged: false, copyStatus: '', requestVersion: 0 }; },
+    name: 'LibraryAbout', components: { Loading, LibraryQr }, props: { library: Object },
+    data() { return { loading: !this.library, error: false, expanded: false, logoFailed: false, requestVersion: 0 }; },
     computed: {
         copy() { return aboutText[this.$i18n.locale] || aboutText.en; },
         record() { return this.library || this.$stores.library.library; },
         address() { return addressText(this.record?.address); },
         map() { return mapUrl(this.record?.location); },
         logoUrl() { const url = this.record?.logo_url; return url?.startsWith('/') ? this.$apiServerBaseUrl + url : url; },
-        qrUrl() { return profileQr(this.publicUrl); },
         homePath() { return profilePath(this.record, true); },
-        publicUrl() { return profileShareUrl(this.record, true); },
         editRoute() { return { name: 'library-edit', params: { id: this.record.id } }; },
         canManage() { const member = this.$stores.libraryMember?.myLibraryMembership; const user = this.$stores.user?.activeUser; return Boolean(member && member.library_id === this.record?.id && member.user_id === user?.id && member.roles?.some(role => role.permissions?.some(permission => permission.name === 'library_edit'))); },
         longStory() { return (this.record?.about?.length || 0) > 500; },
         stats() { return [{ key: 'total_books', label: this.copy.books, icon: 'book-open' }, { key: 'total_members', label: this.copy.members, icon: 'users' }, { key: 'total_bookshelves', label: this.copy.shelves, icon: 'layer-group' }]; },
         contacts() { return [{ key: 'mobile', label: this.copy.mobile, value: this.record.mobile, verified: Boolean(this.record.mobile_verified_at), href: phoneUrl(this.record.mobile), icon: 'phone-alt' }, { key: 'email', label: this.copy.email, value: this.record.email, verified: Boolean(this.record.email_verified_at), href: emailUrl(this.record.email), icon: 'envelope' }, ...(this.record.phone ? [{ key: 'phone', label: this.copy.phone, value: this.record.phone, href: phoneUrl(this.record.phone), icon: 'phone' }] : []), { key: 'web_site_url', label: this.copy.website, value: this.record.web_site_url, href: websiteUrl(this.record.web_site_url), icon: 'globe' }]; },
-        facts() { return [...(this.library ? [{ label: this.copy.shelves, value: this.number(this.record.total_bookshelves) }] : []), { label: this.copy.founded, value: foundedDate(this.record.founded_at, this.$i18n.locale) }, { label: this.copy.registration, value: this.record.govt_reg_no }, { label: this.copy.postCode, value: this.record.address?.post_code }, { label: this.copy.newspapers, value: this.record.total_news_papers == null ? null : this.number(this.record.total_news_papers) }]; },
+        facts() { return libraryFacts(this.record, this.$i18n.locale, Boolean(this.library)); },
         hours() { return [{ label: this.copy.opening, value: clockTime(this.record.opening_time_at, this.$i18n.locale) }, { label: this.copy.closing, value: clockTime(this.record.closing_time_at, this.$i18n.locale) }, { label: this.copy.offDays, value: this.record.off_days ? this.copy.days.filter((day, index) => this.record.off_days & (1 << index)).join(', ') : null }, { label: this.copy.timezone, value: this.record.TIMEZONE }]; }
     },
-    watch: { '$route.params.id'() { if (!this.library) this.load(); }, 'library.id'() { this.expanded = false; this.logoFailed = false; this.qrFailed = false; this.enlarged = false; this.copyStatus = ''; } },
+    watch: { '$route.params.id'() { if (!this.library) this.load(); }, 'library.id'() { this.expanded = false; this.logoFailed = false; } },
     mounted() { if (!this.library) this.load(); },
     beforeUnmount() { this.requestVersion++; },
     methods: {
         number(value) { return value == null || value === '' ? '—' : new Intl.NumberFormat(this.$i18n.locale === 'bn' ? 'bn-BD' : 'en').format(Number(value)); },
-        async copyLink() { try { await navigator.clipboard.writeText(this.publicUrl); this.copyStatus = this.copy.copied; } catch { this.$refs.shareInput?.select(); this.copyStatus = this.copy.copyFallback; } },
         async load() {
             const version = ++this.requestVersion;
-            this.loading = true; this.error = false; this.expanded = false; this.logoFailed = false; this.qrFailed = false; this.enlarged = false; this.copyStatus = '';
+            this.loading = true; this.error = false; this.expanded = false; this.logoFailed = false;
             try {
                 await this.$stores.library.fetchLibrary(this.$route.params.id);
                 if (version !== this.requestVersion) return;

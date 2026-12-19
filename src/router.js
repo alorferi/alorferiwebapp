@@ -1,5 +1,4 @@
 import {createRouter,createWebHistory} from "vue-router";
-import stores from "@/store";
 import Home from "@/views/home/Home.vue";
 const SearchShow = () => import("@/views/home/SearchShow.vue");
 import { companyLinks } from "@/config/company";
@@ -300,9 +299,5 @@ let router = createRouter({
     }
   }]
 });
-router.beforeEach(to => {
-  if (to.matched.some(record => record.meta.requiresAuth) && !stores.auth.isLoggedIn) {
-    return { name: "login", query: { from: to.fullPath } };
-  }
-});
+// App guards requiresAuth views before mounting so login can keep the requested URL.
 export default router;
