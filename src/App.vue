@@ -36,8 +36,7 @@
                     <button type="button" class="ui-button ui-button-outline-primary" @click="openAuth('register')">{{ $t('sign_up') }}</button>
                 </div>
             </main>
-            <!-- The visitor homepage already contains a full login form. -->
-            <div v-else-if="!authDialog || $route.name !== 'home'"><router-view /></div>
+            <div v-else><router-view /></div>
             <UiModal
                 v-if="!isLoggedIn"
                 :model-value="!!authDialog"

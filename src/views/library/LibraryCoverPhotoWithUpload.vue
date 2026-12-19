@@ -31,13 +31,8 @@ export default {
   async mounted() {},
   computed: {
     coverUrl() {
-      let coverUrl;
-      if (this.$stores.library.libraryCoverUrl == null) {
-        coverUrl = "/libraries/" + this.library.id + "/cover-photo";
-      } else {
-        coverUrl = this.$stores.library.libraryCoverUrl;
-      }
-      return this.getApiUrl(coverUrl);
+      const coverUrl = this.$stores.library.libraryCoverUrl || this.library.cover_url;
+      return coverUrl ? /^https?:\/\//i.test(coverUrl) ? coverUrl : this.getApiUrl(coverUrl) : null;
     }
   },
   methods: {

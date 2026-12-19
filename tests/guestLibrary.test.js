@@ -115,7 +115,7 @@ describe("guest library activities", () => {
         expect(wrapper.get(".guest-contact .contact-row + .library-sharing #library-share-link").element.value)
             .toBe("https://alorferi.com/library.name");
         expect(wrapper.findAll(".library-section-heading h2").map(h => h.text()))
-            .toEqual(["publicLibrary.recentBooks", "publicLibrary.recentPosts"]);
+            .toEqual(["Books", "publicLibrary.recentPosts"]);
         for (const more of wrapper.findAll(".library-more")) await more.trigger("click");
         expect(wrapper.emitted("select")).toEqual([["books"], ["posts"]]);
         wrapper.unmount();

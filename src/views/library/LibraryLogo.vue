@@ -11,27 +11,21 @@
             decoding="async"
             @error="failed = true"
         />
-        <NameCircle v-else :name="library.name" :size="size" />
+        <img v-else :src="brand" :alt="library.name" :width="size" :height="size"
+             class="rounded-full object-contain" />
     </span>
 </template>
 <script>
-import NameCircle from "@/components/NameCircle";
+import brand from "@/assets/images/defaults/alorferi_logo_brand.png";
 export default {
   name: "LibraryLogo",
-  components: {
-    NameCircle
-  },
+  data() { return { brand, failed: false }; },
   props: {
     library: Object,
     size: {
       type: [String, Number],
       default: 48
     }
-  },
-  data() {
-    return {
-      failed: false
-    };
   },
   computed: {
     logoUrl() {
