@@ -36,7 +36,7 @@
                 {{ $t(tab === 'posts' ? 'preview.posts' : library && tab === 'about' ? 'publicLibrary.info' : 'social.' + tab) }}
             </button>
         </nav>
-        <div v-if="library || !guest" ref="content" class="profile-content">
+        <div v-if="!guest || (library && active === 'about')" ref="content" class="profile-content">
             <LibraryOverview v-if="library && active === 'about'" :record="record" :signed-in="!guest"
                 @select="guest ? login($event) : select($event)">
                 <slot v-if="!guest" name="library-details" />
@@ -85,7 +85,6 @@ export default {
         },
         tabs() { return this.library ? ["about", "posts", "books", "members"] : ["posts", "about"]; },
         active() {
-            if (this.guest && this.library) return "about";
             return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : this.tabs[0];
         },
         statistics() {

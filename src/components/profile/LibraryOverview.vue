@@ -60,10 +60,10 @@
                 <button type="button" class="profile-action" @click="load">{{ $t('social.retry') }}</button>
             </div>
             <template v-else>
-                <section v-for="group in groups" :key="group.type" class="guest-activity-group" :aria-label="group.type === 'book' ? record.name : $t(group.heading)">
+                <section v-for="group in groups" :key="group.type" class="guest-activity-group" :aria-label="$t(group.heading)">
                     <header class="library-section-heading">
-                        <h2>{{ group.type === 'book' ? record.name : $t(group.heading) }}</h2>
-                        <button type="button" class="library-more" :aria-label="(group.type === 'book' ? record.name : $t(group.heading)) + ' · ' + $t('social.more')"
+                        <h2>{{ $t(group.heading) }}</h2>
+                        <button type="button" class="library-more" :aria-label="$t(group.heading) + ' · ' + $t('social.more')"
                             @click="$emit('select', group.tab)">
                             {{ $t('social.more') }} <i class="fas fa-arrow-right" aria-hidden="true" />
                         </button>
