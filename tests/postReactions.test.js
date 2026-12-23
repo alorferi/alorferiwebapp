@@ -54,10 +54,12 @@ describe('four post reactions', () => {
         await trigger.trigger('pointermove', { clientX: 20, clientY: 80 });
         await vi.advanceTimersByTimeAsync(600); expect(menu()).toBeNull();
     });
-    it('supports the explicit menu button, keyboard navigation, Escape and ordinary tap removal', async () => {
+    it('supports the single trigger, keyboard navigation, Escape and ordinary tap removal', async () => {
         const wrapper = button({ reaction: { emoji_html_code: '&#xe022;' } });
         expect(wrapper.get('.social-reaction-trigger').text()).toContain('Love');
-        await wrapper.get('.social-reaction-more').trigger('click'); await flushPromises();
+        expect(wrapper.find('.social-reaction-more').exists()).toBe(false);
+        expect(wrapper.get('.social-reaction-trigger').attributes('aria-haspopup')).toBe('menu');
+        await wrapper.get('.social-reaction-trigger').trigger('keydown', { key: 'ArrowDown' }); await flushPromises();
         expect(document.activeElement.getAttribute('aria-label')).toBe('Like');
         menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
         expect(document.activeElement.getAttribute('aria-label')).toBe('Wow');
@@ -69,7 +71,7 @@ describe('four post reactions', () => {
     });
     it('closes on outside interaction and does not open while saving', async () => {
         const wrapper = button();
-        await wrapper.get('.social-reaction-more').trigger('click'); await flushPromises();
+        await wrapper.get('.social-reaction-trigger').trigger('keydown', { key: 'ArrowDown' }); await flushPromises();
         document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); await flushPromises();
         expect(menu()).toBeNull();
         await wrapper.setProps({ disabled: true });

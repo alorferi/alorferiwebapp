@@ -2,15 +2,13 @@
     <div ref="anchor" class="social-reaction-control" @pointerenter="enter" @pointerleave="leave">
         <button ref="trigger" type="button" class="ui-button ui-button-link social-reaction-trigger" :disabled="disabled"
             :aria-pressed="!!reaction" :style="selected ? { color: selected.color } : undefined"
-            :aria-label="buttonLabel" @click="toggle" @keydown.down.prevent="openPicker(true)"
+            :aria-label="buttonLabel" aria-haspopup="menu" :aria-expanded="open" :aria-controls="menuId"
+            @click="toggle" @keydown.down.prevent="openPicker(true)"
             @keydown.up.prevent="openPicker(true)" @pointerdown="press" @pointerup="releasePress"
             @pointercancel="releasePress" @pointermove="move" @contextmenu.prevent>
             <span v-if="selected" class="social-reaction-emoji" aria-hidden="true">{{ selected.emoji }}</span>
             <i v-else class="far fa-thumbs-up" aria-hidden="true" />{{ selected ? label(selected) : label(reactions[0]) }}
         </button>
-        <button type="button" class="ui-button ui-button-link social-reaction-more" :disabled="disabled"
-            :aria-label="chooseLabel" aria-haspopup="menu" :aria-expanded="open" :aria-controls="menuId"
-            @click="open ? closePicker() : openPicker(true)">▾</button>
         <Teleport to="body">
             <div v-if="open" :id="menuId" ref="menu" role="menu" :aria-label="chooseLabel" class="social-reaction-picker"
                 :style="position" @pointerenter="cancelClose" @pointerleave="leave" @keydown="navigate">
@@ -98,7 +96,6 @@ export default {
 <style>
 .social-reaction-control { display:flex;position:relative;min-width:0; }
 .social-reaction-trigger { flex:1;min-width:0;touch-action:pan-y;user-select:none; }
-.social-reaction-more { flex:0 0 28px;padding-inline:4px; }
 .social-reaction-emoji { font-size:21px;line-height:1; }
 .social-reaction-picker { position:fixed;z-index:1100;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;background:#fff;border:1px solid #d3ded6;border-radius:18px;box-shadow:0 8px 28px #163c2d30; }
 .social-reaction-picker button { display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60px;min-width:0;border-radius:12px;color:#364c40; }
