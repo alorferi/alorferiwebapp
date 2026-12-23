@@ -30,7 +30,10 @@ describe('library picker', () => {
         const wrapper = picker(response, null, library.id);
         await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
         expect(wrapper.get('[data-preferred-library]').text()).toContain(library.name);
-        expect(wrapper.findAll('li')).toHaveLength(1);
+        expect(wrapper.findAll('li')).toHaveLength(2);
+        expect(wrapper.get('[data-location-results] li:first-child').attributes()).toHaveProperty('data-preferred-library');
+        expect(wrapper.text()).not.toContain('এই পোস্টের পাঠাগার');
+        expect(wrapper.get('[data-this-library]').text()).toBe('(এই পাঠাগার)');
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
         await wrapper.get('input').setValue('Other');
         await vi.advanceTimersByTimeAsync(300); await flushPromises();

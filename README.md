@@ -4,7 +4,7 @@ Library-based social network built with Vue 3, Pinia, Vue Router, Vite and Tailw
 
 ## Library wall posts and locations
 
-The post Place picker keeps the post's original library wall in a separate “This post’s library” card above search results. It never selects a place automatically. “Use current location” opts into nearest-first discovery within 10, 25 or 50 km; names can filter nearby results, and Search all libraries restores ordinary search. Permission denial/unavailable location preserves the draft and selected place. Nearby results use only libraries with published map locations.
+The post Place picker puts the original library wall first inside the result list with a small “This library / এই পাঠাগার” suffix, without a separate heading above the controls. It never selects a place automatically. Absolute public image URLs remain intact; missing or failed logos show a visible library icon. “Use current location” opts into nearest-first discovery within 10, 25 or 50 km; names can filter nearby results, and Search all libraries restores ordinary search. Permission denial/unavailable location preserves the draft and selected place. Nearby results use only libraries with published map locations.
 
 Deploy authenticated `POST /api/post-library-locations/search` before these picker clients; no additional migration is required. Device coordinates are sent in the search body only and never saved in posts or client storage. `postLibraryPosting.test.js` covers picker/editor behavior, and `ALORFERI_BROWSER_ONLY=library-locations npm run test:browser -- http://127.0.0.1:8081 /tmp/alorferi-location-ui-results.json` runs English/Bengali checks at desktop/mobile widths using a browser-test Vite server and mocked coordinates.
 

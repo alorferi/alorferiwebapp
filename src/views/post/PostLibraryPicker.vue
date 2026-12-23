@@ -5,10 +5,6 @@
             {{ modelValue ? copy.place + ': ' + modelValue.name : copy.add }} ▾
         </button>
         <div v-if="open" class="ui-card mt-2 p-3" :aria-busy="loading || locating">
-            <section v-if="preferred" class="mb-3" data-preferred-library>
-                <h3 class="mb-2 font-semibold">{{ copy.preferred }}</h3>
-                <PostLibraryLocationOption :library="preferred" :selected="modelValue?.id === preferred.id" :disabled="disabled" @select="choose" />
-            </section>
             <label class="block mb-2">
                 {{ copy.search }}
                 <input v-model="term" type="search" class="ui-field" maxlength="100" :disabled="disabled" @input="search" />
@@ -27,13 +23,16 @@
             <p v-if="locationError" class="mb-2 text-muted" role="alert" data-location-error>{{ locationError }}</p>
             <button type="button" class="ui-button ui-button-link" :disabled="disabled" data-remove-location @click="choose(null)">{{ copy.remove }}</button>
             <ul class="max-h-52 space-y-2 overflow-y-auto" :aria-label="copy.search" data-location-results>
+                <li v-if="preferred" data-preferred-library>
+                    <PostLibraryLocationOption :library="preferred" this-library :selected="modelValue?.id === preferred.id" :disabled="disabled" @select="choose" />
+                </li>
                 <li v-for="library in items" :key="library.id">
                     <PostLibraryLocationOption :library="library" :disabled="disabled" :selected="modelValue?.id === library.id" @select="choose" />
                 </li>
             </ul>
             <p v-if="loading" role="status">{{ copy.loading }}</p>
             <p v-else-if="failed" role="alert" data-search-error>{{ copy.error }} <button type="button" class="ui-button ui-button-link" @click="load(page)">{{ copy.retry }}</button></p>
-            <p v-else-if="!items.length">{{ coordinates ? copy.emptyNearby : copy.empty }}</p>
+            <p v-else-if="!items.length">{{ preferred ? copy.noOthers : coordinates ? copy.emptyNearby : copy.empty }}</p>
             <button v-if="more && !loading && !failed" type="button" class="ui-button ui-button-link" @click="load(page + 1)">{{ copy.more }}</button>
         </div>
     </div>
@@ -42,8 +41,8 @@
 import api from '@/api';
 import PostLibraryLocationOption from './PostLibraryLocationOption.vue';
 const translations = {
-    bn: { place: 'স্থান', add: 'স্থান যোগ করুন', remove: 'স্থান সরান', search: 'লাইব্রেরি খুঁজুন', loading: 'লোড হচ্ছে…', error: 'লাইব্রেরি লোড করা যায়নি।', retry: 'আবার চেষ্টা করুন', empty: 'কোনো লাইব্রেরি পাওয়া যায়নি।', more: 'আরও দেখুন', preferred: 'এই পোস্টের পাঠাগার', nearby: 'বর্তমান অবস্থান ব্যবহার করুন', locating: 'অবস্থান খোঁজা হচ্ছে…', all: 'সব পাঠাগার খুঁজুন', radius: 'খোঁজার দূরত্ব', emptyNearby: 'এই দূরত্বে কোনো পাঠাগার পাওয়া যায়নি। দূরত্ব বাড়ান অথবা সব পাঠাগার খুঁজুন।', denied: 'অবস্থানের অনুমতি দেওয়া হয়নি। নাম দিয়ে খুঁজতে পারেন অথবা অনুমতি দিয়ে আবার চেষ্টা করুন।', unavailable: 'বর্তমান অবস্থান পাওয়া যায়নি। ডিভাইসের location চালু করে আবার চেষ্টা করুন, অথবা নাম দিয়ে খুঁজুন।', timeout: 'অবস্থান পেতে সময় শেষ হয়েছে। আবার চেষ্টা করুন অথবা নাম দিয়ে খুঁজুন।', unsupported: 'এই browser-এ অবস্থান পাওয়া যাচ্ছে না। নাম দিয়ে খুঁজুন।' },
-    en: { place: 'Place', add: 'Add place', remove: 'Remove place', search: 'Find a library', loading: 'Loading…', error: 'Unable to load libraries.', retry: 'Retry', empty: 'No libraries found.', more: 'Load more', preferred: 'This post’s library', nearby: 'Use current location', locating: 'Finding your location…', all: 'Search all libraries', radius: 'Search radius', emptyNearby: 'No libraries within this radius. Increase the radius or search all libraries.', denied: 'Location permission was denied. Search by name, or allow location and try again.', unavailable: 'Current location is unavailable. Enable device location and retry, or search by name.', timeout: 'Finding your location timed out. Try again or search by name.', unsupported: 'Location is unavailable in this browser. Search by name.' }
+    bn: { noOthers: 'আর কোনো পাঠাগারের মিল পাওয়া যায়নি।', place: 'স্থান', add: 'স্থান যোগ করুন', remove: 'স্থান সরান', search: 'লাইব্রেরি খুঁজুন', loading: 'লোড হচ্ছে…', error: 'লাইব্রেরি লোড করা যায়নি।', retry: 'আবার চেষ্টা করুন', empty: 'কোনো লাইব্রেরি পাওয়া যায়নি।', more: 'আরও দেখুন', nearby: 'বর্তমান অবস্থান ব্যবহার করুন', locating: 'অবস্থান খোঁজা হচ্ছে…', all: 'সব পাঠাগার খুঁজুন', radius: 'খোঁজার দূরত্ব', emptyNearby: 'এই দূরত্বে কোনো পাঠাগার পাওয়া যায়নি। দূরত্ব বাড়ান অথবা সব পাঠাগার খুঁজুন।', denied: 'অবস্থানের অনুমতি দেওয়া হয়নি। নাম দিয়ে খুঁজতে পারেন অথবা অনুমতি দিয়ে আবার চেষ্টা করুন।', unavailable: 'বর্তমান অবস্থান পাওয়া যায়নি। ডিভাইসের location চালু করে আবার চেষ্টা করুন, অথবা নাম দিয়ে খুঁজুন।', timeout: 'অবস্থান পেতে সময় শেষ হয়েছে। আবার চেষ্টা করুন অথবা নাম দিয়ে খুঁজুন।', unsupported: 'এই browser-এ অবস্থান পাওয়া যাচ্ছে না। নাম দিয়ে খুঁজুন।' },
+    en: { noOthers: 'No other matching libraries found.', place: 'Place', add: 'Add place', remove: 'Remove place', search: 'Find a library', loading: 'Loading…', error: 'Unable to load libraries.', retry: 'Retry', empty: 'No libraries found.', more: 'Load more', nearby: 'Use current location', locating: 'Finding your location…', all: 'Search all libraries', radius: 'Search radius', emptyNearby: 'No libraries within this radius. Increase the radius or search all libraries.', denied: 'Location permission was denied. Search by name, or allow location and try again.', unavailable: 'Current location is unavailable. Enable device location and retry, or search by name.', timeout: 'Finding your location timed out. Try again or search by name.', unsupported: 'Location is unavailable in this browser. Search by name.' }
 };
 export default {
     components: { PostLibraryLocationOption },
@@ -118,11 +117,6 @@ export default {
 };
 </script>
 <style scoped>
-[data-preferred-library] h3 {
-    margin: 0 0 8px;
-    font-size: 16px;
-    line-height: 1.5;
-}
 [data-location-results] {
     margin: 0;
     padding: 0;

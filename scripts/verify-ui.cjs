@@ -284,9 +284,10 @@ async function main() {
                         { ...fixtureLibrary, id: 765433, name: scenario.longLocationName ? 'অনেক দীর্ঘ নামের একটি পাঠাগার — Location Fixture Library with a long public library name' : 'Location Fixture Library', distance_m: nearby ? 1200 : null },
                         ...(nearby ? [{ ...fixtureLibrary, id: 765434, name: 'Further Library', distance_m: 18000 }, { ...fixtureLibrary, id: 765435, name: 'Distant Library', distance_m: 40000 }] : [])
                     ].filter(item => (!nearby || item.distance_m <= (input.radius_km || 10) * 1000) && (!input.term || item.name.toLowerCase().includes(input.term.toLowerCase())));
+                    const image_url = target.origin + '/missing-library-fixture-image.png';
                     return await replyApi(requestId, 200, {
-                        preferred_library: input.preferred_library_id ? { attributes: fixtureLibrary } : null,
-                        data: options.map(attributes => ({ attributes })), meta: { current_page: 1, last_page: 1, total: options.length }
+                        preferred_library: input.preferred_library_id ? { attributes: { ...fixtureLibrary, image_url } } : null,
+                        data: options.map(attributes => ({ attributes: { ...attributes, image_url } })), meta: { current_page: 1, last_page: 1, total: options.length }
                     });
                 }
                 if (request.method === 'GET' && target.pathname === '/api/libraries/' + fixtureLibrary.id + '/tagged-posts') {
@@ -719,6 +720,8 @@ async function main() {
                             paginated([{ id: fixtureReader.id, attributes: fixtureReader }])
                         );
                     return await replyApi(requestId, 200, paginated([]));
+                } else if (resourceType === 'Image' && new URL(request.url).pathname === '/missing-library-fixture-image.png') {
+                    await send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'image/png' }], body: '' });
                 } else if (resourceType === "Image" && new URL(request.url).pathname === "/libraries/" + fixtureLibrary.id + "/cover-photo") {
                     // Match the empty image response for a library with no uploaded cover.
                     await send("Fetch.fulfillRequest", { requestId, responseCode: 200, body: "" });
@@ -966,7 +969,9 @@ async function main() {
                 await evaluate("Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success,error){window.qaLocationSuccess=success;window.qaLocationError=error;}}});document.querySelector('[role=dialog] textarea').value='Keep location search draft';document.querySelector('[role=dialog] textarea').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-library-picker=location] > button').click()");
                 await waitFor("document.querySelector('[data-preferred-library] button') && document.querySelector('[data-library-picker] li button')", 'pinned library and choices');
                 assert.equal(await evaluate("qaHost.$refs.subject.locationLibrary"), null);
-                assert.equal(await evaluate("document.querySelector('[data-preferred-library] h3').innerText"), language === 'bn' ? 'এই পোস্টের পাঠাগার' : 'This post’s library');
+                assert.equal(await evaluate("document.querySelector('[data-preferred-library] [data-this-library]').innerText"), language === 'bn' ? '(এই পাঠাগার)' : '(This library)');
+                assert(!await evaluate("document.querySelector('[data-preferred-library] h3')"));
+                await waitFor("document.querySelector('[data-preferred-library] [data-library-icon]')", 'failed logo has a visible library icon');
                 await evaluate("document.querySelector('[data-use-location]').click();qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
                 await waitFor("document.querySelector('[data-radius]')?.value === '10' && !document.querySelector('[data-library-picker] [role=status]')", 'nearby results');
                 assert.equal(scenario.locationSearchCalls.at(-1).query, '');
@@ -974,7 +979,7 @@ async function main() {
                 for (const width of [1366, 390, 320]) {
                     await resize(width, 844);
                     assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
-                    assert(await evaluate("Boolean(document.querySelector('[data-preferred-library]').compareDocumentPosition(document.querySelector('[data-library-picker] ul')) & Node.DOCUMENT_POSITION_FOLLOWING)"));
+                    assert(await evaluate("document.querySelector('[data-location-results]').firstElementChild.hasAttribute('data-preferred-library')"));
                     assert(await evaluate("getComputedStyle(document.querySelector('[data-preferred-library] button')).backgroundColor === 'rgb(255, 255, 255)'"));
                     await screenshot('library-locations-' + language + '-' + width, true);
                     if (width === 390) {
@@ -985,10 +990,10 @@ async function main() {
                 }
                 for (const radius of [25, 50]) {
                     await evaluate("document.querySelector('[data-radius]').value='" + radius + "';document.querySelector('[data-radius]').dispatchEvent(new Event('change',{bubbles:true}))");
-                    await waitFor("document.querySelectorAll('[data-library-picker] li').length === " + (radius === 25 ? 2 : 3), 'expanded radius');
+                    await waitFor("document.querySelectorAll('[data-library-picker] li:not([data-preferred-library])').length === " + (radius === 25 ? 2 : 3), 'expanded radius');
                 }
                 await evaluate("document.querySelector('[data-library-picker] input').value='missing';document.querySelector('[data-library-picker] input').dispatchEvent(new Event('input',{bubbles:true}))");
-                await waitFor("!document.querySelector('[data-library-picker] li') && !document.querySelector('[data-library-picker] [role=status]')", 'empty nearby search');
+                await waitFor("!document.querySelector('[data-library-picker] li:not([data-preferred-library])') && !document.querySelector('[data-library-picker] [role=status]')", 'empty nearby search');
                 assert(await evaluate("!!document.querySelector('[data-preferred-library] button')"));
                 scenario.locationSearchFail = 1;
                 await evaluate("document.querySelector('[data-all-libraries]').click()");
