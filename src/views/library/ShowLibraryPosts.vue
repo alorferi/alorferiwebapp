@@ -1,5 +1,7 @@
 <template>
-    <PostFeed :source="'/api/libraries/' + library.id + '/posts'" :empty-message="$t('profilePage.noDiscussions')" />
+    <PostFeed :source="'/api/libraries/' + library.id + (activity ? '/activity-posts' : '/posts')"
+        :preview="activity" :auto-load="!activity"
+        :empty-message="$t(activity ? 'libraryHome.empty' : 'profilePage.noDiscussions')" />
 </template>
 
 <script>
@@ -9,6 +11,6 @@ export default {
   components: {
     PostFeed
   },
-  props: ["library"]
+  props: { library: Object, activity: Boolean }
 };
 </script>

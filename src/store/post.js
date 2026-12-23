@@ -4,10 +4,13 @@ import axios from "@/api";
 import mixin from "@/mixin";
 export function postMatchesSource(post, source) {
   if (!source || source === '/api/posts') return true;
+  const onWall = id => post.postable_type === 'App\\Models\\Library' && String(post.postable?.id || post.postable_id) === id;
+  const activity = source.match(/^\/api\/libraries\/([^/]+)\/activity-posts$/);
+  if (activity) return onWall(activity[1]) || String(post.location_library?.id) === activity[1];
   const wall = source.match(/^\/api\/libraries\/([^/]+)\/posts$/);
-  if (wall) return post.postable_type === 'App\\Models\\Library' && String(post.postable?.id) === wall[1];
+  if (wall) return onWall(wall[1]);
   const tagged = source.match(/^\/api\/libraries\/([^/]+)\/tagged-posts$/);
-  if (tagged) return String(post.location_library?.id) === tagged[1] && !(post.postable_type === 'App\\Models\\Library' && String(post.postable?.id) === tagged[1]);
+  if (tagged) return String(post.location_library?.id) === tagged[1] && !onWall(tagged[1]);
   const user = source.match(/^\/api\/users\/([^/]+)\/posts$/);
   return !user || post.postable_type === 'App\\Models\\User' && String(post.postable_id || post.user?.id) === user[1];
 }
@@ -182,7 +185,8 @@ export const usePostStore = defineStore("post", {
       source,
       generation,
       reset = false,
-      retry = false
+      retry = false,
+      preview = false
     }) {
       const appStores = useStores();
       const state = this;
@@ -203,6 +207,7 @@ export const usePostStore = defineStore("post", {
         const firstUrl = mixin.methods.getApiUrl(source);
         const pageUrl = new URL(paging.loaded ? paging.next : firstUrl, firstUrl);
         pageUrl.searchParams.set("include_engagement", "1");
+        if (preview) pageUrl.searchParams.set("preview", "1");
         const url = pageUrl.href;
         const response = await axios.get(url, {
           headers: mixin.methods.getAuthorizationBearerToken()

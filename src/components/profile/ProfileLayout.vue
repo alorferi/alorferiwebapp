@@ -33,18 +33,23 @@
             <button v-for="tab in tabs" :key="tab" type="button" class="ui-nav-link" :data-tab="tab"
                 :aria-current="active === tab && (!guest || library) ? 'page' : undefined" @click="select(tab)">
                 <i :class="'fas fa-' + icons[tab]" aria-hidden="true" />
-                {{ tab === 'tagged' ? ($i18n.locale === 'bn' ? 'ট্যাগ করা পোস্ট' : 'Tagged posts') : $t(tab === 'posts' ? 'preview.posts' : library && tab === 'about' ? 'publicLibrary.info' : 'social.' + tab) }}
+                {{ tabLabel(tab) }}
             </button>
         </nav>
-        <div v-if="!guest || (library && active === 'about')" ref="content" class="profile-content">
-            <LibraryOverview v-if="library && active === 'about'" :record="record" :signed-in="!guest"
+        <div v-if="!guest || (library && ['home', 'about'].includes(active))" ref="content" class="profile-content">
+            <LibraryOverview v-if="library && (active === 'about' || guest && active === 'home')" :record="record" :signed-in="!guest"
                 @select="guest ? login($event) : select($event)">
                 <slot v-if="!guest" name="library-details" />
             </LibraryOverview>
-            <div v-else-if="active === 'posts'" class="profile-timeline">
-                <aside><slot name="summary" :open-about="() => select('about')" /></aside>
-                <div class="profile-posts"><slot name="posts" /></div>
-            </div>
+            <template v-else-if="active === 'posts' || library && active === 'home'">
+                <div class="profile-timeline">
+                    <aside><slot name="summary" :open-about="() => select('about')" /></aside>
+                    <div class="profile-posts">
+                        <slot v-if="library && active === 'home'" name="composer" />
+                        <slot :name="active" />
+                    </div>
+                </div>
+            </template>
             <slot v-else :name="active" />
         </div>
         <section v-if="guest" class="profile-invite">
@@ -69,7 +74,7 @@ export default {
     components: { ProfileCover, ProfileActions, LibraryOverview },
     props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
     emits: ["authenticate", "join", "followers", "following", "report", "block"],
-    data: () => ({ brand, failed: false, icons: { tagged: "location-dot", posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
+    data: () => ({ brand, failed: false, icons: { home: "house", tagged: "location-dot", posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
     computed: {
         title() {
             return this.library || this.guest ? this.record.name : [this.record.first_name, this.record.surname].filter(Boolean).join(" ");
@@ -83,7 +88,7 @@ export default {
             const { village, police_station, district } = this.record.address;
             return addressText({ village: village || police_station?.name, district });
         },
-        tabs() { return this.library ? ["about", "posts", "tagged", "books", "members"] : ["posts", "about"]; },
+        tabs() { return this.library ? ["home", "posts", "tagged", "books", "members", "about"] : ["posts", "about"]; },
         active() {
             return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : this.tabs[0];
         },
@@ -108,6 +113,10 @@ export default {
         if (!this.guest && this.active !== this.tabs[0]) this.reveal(this.active === "books");
     },
     methods: {
+        tabLabel(tab) {
+            if (this.library && ['home', 'posts', 'tagged', 'about'].includes(tab)) return this.$t('libraryHome.' + tab);
+            return this.$t(tab === 'posts' ? 'preview.posts' : 'social.' + tab);
+        },
         async revealTab() {
             await this.$nextTick();
             const tabs = this.$refs.tabs;
@@ -127,7 +136,7 @@ export default {
             }
         },
         async select(tab, focus = false) {
-            if (this.guest && !(this.library && tab === "about")) return this.login(tab);
+            if (this.guest && !(this.library && ['home', 'about'].includes(tab))) return this.login(tab);
             if (this.active !== tab || (this.guest && this.$route.query.tab)) {
                 const query = { ...this.$route.query, tab: tab === this.tabs[0] ? undefined : tab };
                 await this.$router.replace({ path: this.$route.path, query, hash: this.$route.hash });

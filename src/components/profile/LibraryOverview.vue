@@ -133,8 +133,8 @@ export default {
         },
         groups() {
             return [
-                { type: "book", tab: "books", heading: "publicLibrary.recentBooks", empty: "publicLibrary.noBooks" },
-                { type: "post", tab: "posts", heading: "publicLibrary.recentPosts", empty: "publicLibrary.noPosts" }
+                { type: "post", tab: "posts", heading: "publicLibrary.recentPosts", empty: "publicLibrary.noPosts" },
+                { type: "book", tab: "books", heading: "publicLibrary.recentBooks", empty: "publicLibrary.noBooks" }
             ].map(group => ({ ...group, cards: this.activities.filter(card => card.type === group.type).slice(0, 3) }));
         },
         bookCount() {

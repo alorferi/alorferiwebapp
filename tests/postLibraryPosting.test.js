@@ -12,11 +12,11 @@ const library = { id: 'library-a', name: 'পাঠাগার' };
 const wall = { id: 'p', postable_type: 'App\\Models\\Library', postable_id: library.id, postable: library, user: { id: 'author' }, location_library: { id: 'library-b' }, title: 'Existing title', body: 'Existing body', image_url: null };
 const methods = { getApiUrl: path => path, getAuthorizationBearerToken: () => ({ Authorization: 'Bearer fixture' }) };
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
-afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.useRealTimers(); vi.restoreAllMocks(); });
-function picker(response, selected = null) {
-    vi.spyOn(api, 'get').mockResolvedValue(response);
+afterEach(() => { wrappers.splice(0).forEach(wrapper => wrapper.unmount()); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+function picker(response, selected = null, preferredLibraryId = null) {
+    vi.spyOn(api, 'post').mockResolvedValue(response);
     const wrapper = mount(PostLibraryPicker, {
-        props: { modelValue: selected },
+        props: { modelValue: selected, preferredLibraryId },
         global: { mixins: [{ methods }], mocks: { $stores: { language: { activeLanguage: 'bn' }, user: { activeUser: { id: 'author' } } } } }
     });
     wrappers.push(wrapper); return wrapper;
@@ -24,12 +24,87 @@ function picker(response, selected = null) {
 const page = (items, next = false) => ({ data: { data: items.map(attributes => ({ attributes })), meta: { current_page: 1, last_page: next ? 2 : 1 } } });
 
 describe('library picker', () => {
+    it('pins the post library independently of matching results and never auto-selects it', async () => {
+        vi.useFakeTimers();
+        const response = { ...page([{ id: 'other', name: 'Other' }, library]), data: { ...page([{ id: 'other', name: 'Other' }, library]).data, preferred_library: { attributes: library } } };
+        const wrapper = picker(response, null, library.id);
+        await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
+        expect(wrapper.get('[data-preferred-library]').text()).toContain(library.name);
+        expect(wrapper.findAll('li')).toHaveLength(1);
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+        await wrapper.get('input').setValue('Other');
+        await vi.advanceTimersByTimeAsync(300); await flushPromises();
+        expect(api.post).toHaveBeenLastCalledWith('/api/post-library-locations/search', { preferred_library_id: library.id, term: 'Other', page: 1 }, expect.anything());
+        expect(wrapper.get('[data-preferred-library]').text()).toContain(library.name);
+        await wrapper.get('[data-preferred-library] button').trigger('click');
+        expect(wrapper.emitted('update:modelValue')).toEqual([[library]]);
+    });
+    it('requests location only on demand and keeps coordinates in the search body while radius and name change', async () => {
+        vi.useFakeTimers();
+        let success;
+        const getCurrentPosition = vi.fn(callback => { success = callback; });
+        vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
+        const wrapper = picker(page([{ ...library, distance_m: 1200 }]), library);
+        await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
+        expect(getCurrentPosition).not.toHaveBeenCalled();
+        await wrapper.get('[data-use-location]').trigger('click');
+        success({ coords: { latitude: 0, longitude: 0 } }); await flushPromises();
+        expect(api.post.mock.lastCall[1]).toEqual({ term: '', page: 1, latitude: 0, longitude: 0, radius_km: 10 });
+        expect(wrapper.get('li').text()).toContain('১.২ কিমি');
+        await wrapper.get('[data-radius]').setValue('25'); await flushPromises();
+        expect(api.post.mock.lastCall[1].radius_km).toBe(25);
+        await wrapper.get('[data-radius]').setValue('50'); await flushPromises();
+        expect(api.post.mock.lastCall[1].radius_km).toBe(50);
+        await wrapper.get('input').setValue('পাঠ'); await vi.advanceTimersByTimeAsync(300); await flushPromises();
+        expect(api.post.mock.lastCall[1]).toMatchObject({ term: 'পাঠ', radius_km: 50, latitude: 0 });
+        await wrapper.get('[data-all-libraries]').trigger('click'); await flushPromises();
+        expect(api.post.mock.lastCall[1]).toEqual({ term: 'পাঠ', page: 1 });
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    });
+    it.each([1, 2, 3])('keeps the selected place and ordinary search usable after location failure %s', async code => {
+        vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (_, fail) => fail({ code }) } });
+        const wrapper = picker(page([library]), library);
+        await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
+        await wrapper.get('[data-use-location]').trigger('click');
+        expect(wrapper.get('[data-location-error]').text()).toBeTruthy();
+        expect(wrapper.find('input').exists()).toBe(true);
+        expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+        expect(wrapper.get('[data-use-location]').element.disabled).toBe(false);
+    });
+    it('handles unsupported geolocation and ignores late location callbacks after closing', async () => {
+        vi.stubGlobal('navigator', {});
+        const wrapper = picker(page([library]));
+        await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
+        await wrapper.get('[data-use-location]').trigger('click');
+        expect(wrapper.get('[data-location-error]').text()).toContain('browser');
+        let success;
+        navigator.geolocation = { getCurrentPosition: callback => { success = callback; } };
+        await wrapper.get('[data-use-location]').trigger('click');
+        await wrapper.get('button').trigger('click'); await flushPromises();
+        const count = api.post.mock.calls.length;
+        success({ coords: { latitude: 23, longitude: 90 } }); await flushPromises();
+        expect(api.post).toHaveBeenCalledTimes(count);
+        expect(wrapper.vm.coordinates).toBeNull();
+    });
+    it('ignores old search responses and deduplicates later pages', async () => {
+        const wrapper = picker(page([library])); await flushPromises();
+        let resolve;
+        api.post.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+        const stale = wrapper.vm.load(1);
+        api.post.mockResolvedValueOnce(page([{ id: 'new', name: 'New' }]));
+        await wrapper.vm.load(1);
+        resolve(page([{ id: 'old', name: 'Old' }])); await stale;
+        expect(wrapper.vm.items.map(item => item.id)).toEqual(['new']);
+        api.post.mockResolvedValueOnce(page([{ id: 'new', name: 'New' }, library]));
+        await wrapper.vm.load(2);
+        expect(wrapper.vm.items.map(item => item.id)).toEqual(['new', library.id]);
+    });
     it('offers a place from public libraries and lets readers remove it', async () => {
         const wrapper = picker(page([library]), library);
         await flushPromises();
-        expect(api.get).toHaveBeenCalledWith('/api/public/libraries', expect.objectContaining({ params: { term: '', page: 1 } }));
+        expect(api.post).toHaveBeenCalledWith('/api/post-library-locations/search', { term: '', page: 1 }, expect.objectContaining({ headers: { Authorization: 'Bearer fixture' } }));
         expect(wrapper.get('button').text()).toContain('স্থান: পাঠাগার');
-        await wrapper.get('button').trigger('click');
+        await wrapper.get('button').trigger('click'); await flushPromises();
         expect(wrapper.get('.ui-button-link').text()).toBe('স্থান সরান');
         await wrapper.get('.ui-button-link').trigger('click');
         expect(wrapper.emitted('update:modelValue')).toEqual([[null]]);
@@ -38,13 +113,13 @@ describe('library picker', () => {
         vi.useFakeTimers();
         const wrapper = picker(page([library]));
         await flushPromises();
-        expect(api.get).toHaveBeenCalledWith('/api/public/libraries', expect.anything());
-        await wrapper.get('button').trigger('click');
-        api.get.mockResolvedValueOnce(page([]));
+        expect(api.post).toHaveBeenCalledWith('/api/post-library-locations/search', { term: '', page: 1 }, expect.anything());
+        await wrapper.get('button').trigger('click'); await flushPromises();
+        api.post.mockResolvedValueOnce(page([]));
         await wrapper.get('input').setValue('missing');
         await vi.advanceTimersByTimeAsync(300); await flushPromises();
         expect(wrapper.find('input').exists()).toBe(true);
-        api.get.mockResolvedValueOnce(page([library]));
+        api.post.mockResolvedValueOnce(page([library]));
         await wrapper.get('input').setValue('পাঠ');
         await vi.advanceTimersByTimeAsync(300); await flushPromises();
         await wrapper.get('li button').trigger('click');
@@ -52,19 +127,19 @@ describe('library picker', () => {
     });
     it('does not clear the current selection on loading failure and allows retry', async () => {
         const wrapper = picker(page([library]), library);
-        await flushPromises(); await wrapper.get('button').trigger('click');
-        api.get.mockRejectedValueOnce(new Error('offline'));
+        await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
+        api.post.mockRejectedValueOnce(new Error('offline'));
         await wrapper.vm.load(1); await flushPromises();
         expect(wrapper.get('[role="alert"]').text()).toContain('লোড করা যায়নি');
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-        api.get.mockResolvedValueOnce(page([library]));
+        api.post.mockResolvedValueOnce(page([library]));
         await wrapper.get('[role="alert"] button').trigger('click'); await flushPromises();
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
     it('keeps the add-place control available when search has no libraries', async () => {
         const wrapper = picker(page([])); await flushPromises();
         expect(wrapper.get('button').text()).toContain('স্থান যোগ করুন');
-        expect(api.get.mock.calls.every(([url]) => url === '/api/public/libraries')).toBe(true);
+        expect(api.post.mock.calls.every(([url]) => url === '/api/post-library-locations/search')).toBe(true);
     });
 });
 
@@ -92,6 +167,7 @@ describe('existing feed editor', () => {
     });
     it('creates a personal post from the feed without sending a destination', async () => {
         const { wrapper, storeUserPost } = editor(null); await flushPromises();
+        expect(wrapper.getComponent(PostLibraryPicker).props('preferredLibraryId')).toBeNull();
         await wrapper.get('textarea').setValue('Personal discussion');
         await wrapper.get('form').trigger('submit'); await flushPromises();
         expect(storeUserPost.mock.calls[0][0].formData.has('library_id')).toBe(false);
@@ -99,6 +175,7 @@ describe('existing feed editor', () => {
     it('creates a library post using the fixed wall context', async () => {
         const { wrapper, storeUserPost } = editor(null, { postable_type: 'library', postable_id: library.id });
         await flushPromises();
+        expect(wrapper.getComponent(PostLibraryPicker).props('preferredLibraryId')).toBe(library.id);
         await wrapper.get('textarea').setValue('Wall discussion');
         await wrapper.get('form').trigger('submit'); await flushPromises();
         expect(storeUserPost.mock.calls[0][0].formData.get('library_id')).toBe(library.id);
@@ -107,11 +184,13 @@ describe('existing feed editor', () => {
         const post = { ...wall, postable_type: 'App\\Models\\User', postable: null };
         const { wrapper, updateUserPost } = editor(post, { postable_type: 'library', postable_id: 'other-library' });
         await flushPromises();
+        expect(wrapper.getComponent(PostLibraryPicker).props('preferredLibraryId')).toBeNull();
         await wrapper.get('form').trigger('submit'); await flushPromises();
         expect(updateUserPost.mock.calls[0][0].formData.has('library_id')).toBe(false);
     });
     it('preserves a wall post by omitting its destination and unchanged place during edits', async () => {
         const { wrapper, updateUserPost } = editor(); await flushPromises();
+        expect(wrapper.getComponent(PostLibraryPicker).props('preferredLibraryId')).toBe(library.id);
         expect(wrapper.vm.locationLibrary).toEqual(wall.location_library);
         await wrapper.get('textarea').setValue('Edited');
         await wrapper.get('form').trigger('submit'); await flushPromises();

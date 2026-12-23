@@ -58,7 +58,9 @@ export default {
     emptyMessage: {
       type: String,
       default: "No discussion found."
-    }
+    },
+    preview: Boolean,
+    autoLoad: { type: Boolean, default: true }
   },
   data() {
     return {
@@ -111,7 +113,8 @@ export default {
         await this.$stores.post.fetchPostsPage({
           source: this.source,
           generation,
-          retry
+          retry,
+          preview: this.preview
         });
       } catch (error) {
         // The store retains the failed page and exposes the retry state.
@@ -122,6 +125,7 @@ export default {
     },
     observeNextPage() {
       if (this.observer) this.observer.disconnect();
+      if (!this.autoLoad) return;
       if (!this.paging || !this.paging.next || this.paging.error || !("IntersectionObserver" in window)) return;
       if (!this.observer) {
         this.observer = new IntersectionObserver(entries => {

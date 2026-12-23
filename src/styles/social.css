@@ -332,34 +332,45 @@
     color: #65716a;
 }
 .social-composer {
-    padding: 20px;
-    margin-bottom: 20px;
+    padding: 12px;
+    margin-bottom: 16px;
+    border: 1px solid #e5e7eb;
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 1px 2px #00000020;
 }
 .social-composer-row {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
+}
+.social-composer-avatar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
 }
 .social-composer-prompt {
     min-width: 0;
-    width: 100%;
+    flex: 1;
     min-height: 48px;
-    text-align: left;
-    border-radius: 12px;
-    background: #f2f5ef;
-    padding: 12px 16px;
-    font-size: 15px;
-    color: #526057;
+    text-align: center;
+    border: 1px solid #5bc0de;
+    border-radius: 5px;
+    background: #fff;
+    padding: 8px 12px;
+    font-size: 16px;
+    font-weight: 400;
+    color: #5bc0de;
 }
 .social-composer-prompt:hover {
-    background: #e7eddf;
+    background: #f0fbfe;
 }
-.social-composer-hint {
-    margin: 14px 0 0;
-    padding-top: 12px;
-    border-top: 1px solid #edf0e9;
-    font-size: 12px;
-    color: #65716a;
+.social-composer-prompt:focus-visible {
+    outline: 2px solid #1685a5;
+    outline-offset: 3px;
 }
 .social-post {
     margin-bottom: 20px;
@@ -383,9 +394,25 @@
     color: #24342c;
 }
 .social-post-author time {
-    display: block;
     color: #65716a;
     font-size: 12px;
+}
+.social-post-wall-separator {
+    margin: 0 5px;
+    color: #65716a;
+}
+.social-post-meta {
+    color: #65716a;
+    font-size: 12px;
+}
+.social-post-place-separator {
+    margin: 0 5px;
+}
+.social-post-location {
+    min-width: 0;
+}
+.social-post-location i {
+    margin-inline-end: 3px;
 }
 .social-post-content {
     padding: 0 20px 16px;
@@ -643,19 +670,6 @@
     }
     .social-post-body {
         font-size: 15px;
-    }
-    .social-composer {
-        padding: 16px;
-    }
-    .social-composer-row {
-        gap: 10px;
-    }
-    .social-composer-prompt {
-        font-size: 14px;
-        padding: 10px 12px;
-    }
-    .social-composer-hint {
-        font-size: 11px;
     }
     .social-comment-form {
         padding: 12px 16px 16px;

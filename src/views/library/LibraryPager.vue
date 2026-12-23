@@ -3,6 +3,7 @@
         @join="showRequest = true" @followers="showFollowers = true">
         <template #cover><LibraryCoverPhotoWithUpload :library="library" /></template>
         <template #avatar><LibraryLogoWithUpload :library="library" size="128" /></template>
+        <template #composer><CreateLibraryPost v-if="library.can_post_to_wall" :library="library" /></template>
         <template #summary="{ openAbout }">
             <section class="profile-summary">
                 <h2>{{ copy.story }}</h2>
@@ -15,6 +16,7 @@
                 <button type="button" class="profile-text-action" @click="openAbout">{{ $t("profilePage.details") }} <i class="fas fa-arrow-right" aria-hidden="true" /></button>
             </section>
         </template>
+        <template #home><LibraryTimeline :library="library" activity /></template>
         <template #posts><LibraryTimeline :library="library" /></template>
         <template #tagged><PostFeed :source="'/api/libraries/' + library.id + '/tagged-posts'" :empty-message="$i18n.locale === 'bn' ? 'এখনও কোনো ট্যাগ করা পোস্ট নেই।' : 'No tagged posts yet.'" /></template>
         <template #books><ShowLibraryBooks :library="library" /></template>
@@ -42,6 +44,7 @@ import ProfileLayout from "@/components/profile/ProfileLayout.vue";
 import LibraryLogoWithUpload from "./LibraryLogoWithUpload";
 import LibraryCoverPhotoWithUpload from "./LibraryCoverPhotoWithUpload";
 import LibraryTimeline from "./LibraryTimeline";
+import CreateLibraryPost from "./CreateLibraryPost.vue";
 import LibraryBookIssuedHistory from "./LibraryBookIssuedHistory";
 import ShowLibraryBooks from "@/views/librarybook/ShowLibraryBooks";
 import ShowLibraryMembers from "@/views/librarymember/ShowLibraryMembers";
@@ -51,7 +54,7 @@ import { aboutText, addressText, clockTime, emailUrl, libraryFacts, phoneUrl } f
 
 export default {
     name: "LibraryPager",
-    components: { PostFeed, ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline,
+    components: { PostFeed, ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline, CreateLibraryPost,
         ShowLibraryMembers, ShowLibraryBooks, LibraryFollowersModal, CreateLibraryMemberRequestModal,
         // Keep the existing dynamic issue-history registration without adding a public tab.
         // eslint-disable-next-line vue/no-unused-components

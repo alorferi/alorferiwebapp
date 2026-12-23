@@ -1,5 +1,17 @@
 {
   "authRequired": "Log in to view this page",
+  "libraryHome": {
+    "home": "Home",
+    "posts": "Library posts",
+    "tagged": "Tagged posts",
+    "about": "Info",
+    "activity": "Recent posts",
+    "empty": "No recent posts yet.",
+    "loadingBooks": "Loading recent books…",
+    "viewBooks": "View books",
+    "atLibrary": "At library",
+    "libraryPost": "Library post"
+  },
   "publicLibrary": {
     "info": "Info",
     "about": "About this library",
@@ -194,7 +206,7 @@
     "yourLibraries": "Your reading places",
     "viewAll": "View all",
     "libraryInvite": "Start a library and bring your reading community together.",
-    "startDiscussion": "Share a reading moment…",
+    "startDiscussion": "Start a discussion",
     "discussionHint": "A good book. A new idea. A conversation worth having.",
     "viewCourse": "View course",
     "added": "Added to cart",

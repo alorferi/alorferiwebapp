@@ -234,6 +234,26 @@ async function main() {
         }
         if (message.method === "Fetch.requestPaused") {
             const { requestId, request, resourceType } = message.params;
+            if (request.method === 'GET' && new URL(request.url).pathname === '/api/libraries/' + fixtureLibrary.id + '/activity-posts') {
+                if (scenario.libraryHome?.failRemaining > 0) {
+                    scenario.libraryHome.failRemaining--;
+                    return await replyApi(requestId, 503, { message: 'Activity fixture failed.' });
+                }
+                const posts = [1, 2, 3].map(index => {
+                    const post = postPage('/api/posts', 1, new URL(request.url).origin, true).data[0];
+                    Object.assign(post.attributes, {
+                        id: 7654320 + index,
+                        title: ['Library announcement', 'A reader visit', 'Library event at this place'][index - 1],
+                        body: 'Library Home activity fixture.',
+                        postable_type: index === 2 ? 'App\\Models\\User' : 'App\\Models\\Library',
+                        postable_id: index === 2 ? user.id : fixtureLibrary.id,
+                        postable: index === 2 ? user : fixtureLibrary,
+                        location_library: index === 1 ? null : fixtureLibrary
+                    });
+                    return post;
+                });
+                return await replyApi(requestId, 200, { data: posts, links: { next: null }, meta: { current_page: 1, last_page: 1, total: 3 } });
+            }
             if (scenario.reactions) {
                 const target = new URL(request.url);
                 const state = scenario.reactions;
@@ -255,6 +275,20 @@ async function main() {
             }
             if (scenario.libraryPosting) {
                 const target = new URL(request.url);
+                if (request.method === 'POST' && target.pathname === '/api/post-library-locations/search') {
+                    const input = JSON.parse(request.postData || '{}');
+                    (scenario.locationSearchCalls ||= []).push({ input, query: target.search });
+                    if (scenario.locationSearchFail > 0) { scenario.locationSearchFail--; return await replyApi(requestId, 503, { message: 'Search fixture failed.' }); }
+                    const nearby = input.latitude != null;
+                    const options = [
+                        { ...fixtureLibrary, id: 765433, name: scenario.longLocationName ? 'অনেক দীর্ঘ নামের একটি পাঠাগার — Location Fixture Library with a long public library name' : 'Location Fixture Library', distance_m: nearby ? 1200 : null },
+                        ...(nearby ? [{ ...fixtureLibrary, id: 765434, name: 'Further Library', distance_m: 18000 }, { ...fixtureLibrary, id: 765435, name: 'Distant Library', distance_m: 40000 }] : [])
+                    ].filter(item => (!nearby || item.distance_m <= (input.radius_km || 10) * 1000) && (!input.term || item.name.toLowerCase().includes(input.term.toLowerCase())));
+                    return await replyApi(requestId, 200, {
+                        preferred_library: input.preferred_library_id ? { attributes: fixtureLibrary } : null,
+                        data: options.map(attributes => ({ attributes })), meta: { current_page: 1, last_page: 1, total: options.length }
+                    });
+                }
                 if (request.method === 'GET' && target.pathname === '/api/libraries/' + fixtureLibrary.id + '/tagged-posts') {
                     const post = postPage('/api/posts', 1, target.origin, true).data[0];
                     Object.assign(post.attributes, { body: 'A reader tagged this library.', location_library: fixtureLibrary });
@@ -916,6 +950,141 @@ async function main() {
             await waitFor("document.querySelector('[role=menu] [aria-label=ভালোবাসা]')", 'Bengali reactions');
             await screenshot('post-reactions-mobile-bn', true);
             await press('Escape');
+        });
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'library-locations') {
+        for (const language of ['en', 'bn']) {
+            await reset({}, '', language);
+            scenario.libraryPosting = true;
+            await evaluate(app + '.$stores.user.setActiveUser(' + JSON.stringify(user) + ')');
+            await check('post library stays first and nearby search, radius and failure recovery work (' + language + ')', async () => {
+                await mountModal('CreateOrEditPostModal', { postable_type: 'library', postable_id: fixtureLibrary.id });
+                await evaluate("Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success,error){window.qaLocationSuccess=success;window.qaLocationError=error;}}});document.querySelector('[role=dialog] textarea').value='Keep location search draft';document.querySelector('[role=dialog] textarea').dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-library-picker=location] > button').click()");
+                await waitFor("document.querySelector('[data-preferred-library] button') && document.querySelector('[data-library-picker] li button')", 'pinned library and choices');
+                assert.equal(await evaluate("qaHost.$refs.subject.locationLibrary"), null);
+                assert.equal(await evaluate("document.querySelector('[data-preferred-library] h3').innerText"), language === 'bn' ? 'এই পোস্টের পাঠাগার' : 'This post’s library');
+                await evaluate("document.querySelector('[data-use-location]').click();qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
+                await waitFor("document.querySelector('[data-radius]')?.value === '10' && !document.querySelector('[data-library-picker] [role=status]')", 'nearby results');
+                assert.equal(scenario.locationSearchCalls.at(-1).query, '');
+                assert.equal(scenario.locationSearchCalls.at(-1).input.radius_km, 10);
+                for (const width of [1366, 390, 320]) {
+                    await resize(width, 844);
+                    assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+                    assert(await evaluate("Boolean(document.querySelector('[data-preferred-library]').compareDocumentPosition(document.querySelector('[data-library-picker] ul')) & Node.DOCUMENT_POSITION_FOLLOWING)"));
+                    assert(await evaluate("getComputedStyle(document.querySelector('[data-preferred-library] button')).backgroundColor === 'rgb(255, 255, 255)'"));
+                    await screenshot('library-locations-' + language + '-' + width, true);
+                    if (width === 390) {
+                        await evaluate("document.querySelector('[data-library-picker] li').scrollIntoView({block:'center'})");
+                        await screenshot('library-locations-results-' + language, true);
+                        await evaluate("document.querySelector('[data-preferred-library]').scrollIntoView({block:'center'})");
+                    }
+                }
+                for (const radius of [25, 50]) {
+                    await evaluate("document.querySelector('[data-radius]').value='" + radius + "';document.querySelector('[data-radius]').dispatchEvent(new Event('change',{bubbles:true}))");
+                    await waitFor("document.querySelectorAll('[data-library-picker] li').length === " + (radius === 25 ? 2 : 3), 'expanded radius');
+                }
+                await evaluate("document.querySelector('[data-library-picker] input').value='missing';document.querySelector('[data-library-picker] input').dispatchEvent(new Event('input',{bubbles:true}))");
+                await waitFor("!document.querySelector('[data-library-picker] li') && !document.querySelector('[data-library-picker] [role=status]')", 'empty nearby search');
+                assert(await evaluate("!!document.querySelector('[data-preferred-library] button')"));
+                scenario.locationSearchFail = 1;
+                await evaluate("document.querySelector('[data-all-libraries]').click()");
+                await waitFor("document.querySelector('[data-search-error] button')", 'search failure');
+                await evaluate("document.querySelector('[data-search-error] button').click()");
+                await waitFor("!document.querySelector('[data-search-error]') && !document.querySelector('[data-library-picker] [role=status]')", 'search retry');
+                await evaluate("document.querySelector('[data-use-location]').click();qaLocationError({code:1})");
+                await waitFor("document.querySelector('[data-location-error]')", 'denied location remains usable');
+                assert.equal(await evaluate("document.querySelector('[role=dialog] textarea').value"), 'Keep location search draft');
+                await evaluate("document.querySelector('[data-use-location]').click()");
+                await closeModal();
+                const requestsBefore = scenario.locationSearchCalls.length;
+                await evaluate("qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
+                assert.equal(scenario.locationSearchCalls.length, requestsBefore);
+                await mountModal('CreateOrEditPostModal', { postable_type: 'library', postable_id: 'other-wall', post: { id: 123, body: 'Existing wall post', postable_type: 'App\\Models\\Library', postable: fixtureLibrary } });
+                await evaluate("document.querySelector('[data-library-picker] > button').click()");
+                await waitFor("document.querySelector('[data-preferred-library] button')", 'original edit wall suggestion');
+                assert.equal(scenario.locationSearchCalls.at(-1).input.preferred_library_id, String(fixtureLibrary.id));
+                await evaluate("document.querySelector('[data-preferred-library] button').click()");
+                await confirmModal();
+                await waitFor("!document.querySelector('[role=dialog]')", 'location edit saved');
+                const values = await evaluate("qaCalls.findLast(c=>c.type==='updateUserPost').values");
+                assert.equal(values.location_library_id, String(fixtureLibrary.id));
+                assert(!Object.hasOwn(values, 'library_id'));
+                assert(!Object.hasOwn(values, 'latitude'));
+                scenario.longLocationName = true;
+                await mountModal('CreateOrEditPostModal', { postable_type: 'User' });
+                await evaluate("document.querySelector('[data-library-picker] > button').click()");
+                await waitFor("document.querySelector('[data-library-picker] li button')", 'long library name');
+                await resize(320, 844);
+                assert(await evaluate("document.querySelector('[data-location-results]').scrollWidth <= document.querySelector('[data-location-results]').clientWidth + 1"), 'long names wrap within the result list');
+                await closeModal();
+                scenario.longLocationName = false;
+            });
+        }
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'library-home') {
+        for (const language of ['en', 'bn']) {
+            await reset({}, '', language);
+            scenario.libraryPosting = true;
+            await evaluate("localStorage.setItem('token',JSON.stringify('reader-fixture-token'))");
+            await navigate(base + '/');
+            await waitFor("document.querySelector('.social-composer-prompt')", 'feed composer');
+            await resize(390, 844);
+            assert.equal(await evaluate("document.querySelector('.social-composer-prompt').innerText.trim()"), language === 'bn' ? 'একটি আলোচনা শুরু করুন' : 'Start a discussion');
+            assert.equal(await evaluate("getComputedStyle(document.querySelector('.social-composer-prompt')).textAlign"), 'center');
+            await screenshot('discussion-composer-feed-' + language);
+            await evaluate("document.querySelector('.social-composer-prompt').click()");
+            await waitFor("document.querySelector('[role=dialog] textarea')", 'personal post editor');
+            await press('Escape');
+            await navigate(base + '/libraries/' + fixtureLibrary.id + '?source=qr');
+            await check('library Home combines wall/place posts and preserves tabs (' + language + ')', async () => {
+                await waitFor("document.querySelector('[data-tab=home][aria-current]') && document.querySelectorAll('.social-post').length === 3", 'combined library Home');
+                assert.equal(await evaluate("document.querySelector('.post-feed').dataset.source"), '/api/libraries/' + fixtureLibrary.id + '/activity-posts');
+                assert.equal(await evaluate("new Set([...document.querySelectorAll('[data-post-id]')].map(n=>n.dataset.postId)).size"), 3);
+                await waitFor("document.querySelectorAll('[data-recent-books] h3').length === 2", 'recently added books');
+                assert(await evaluate("Boolean(document.querySelector('.post-feed').compareDocumentPosition(document.querySelector('[data-recent-books]')) & Node.DOCUMENT_POSITION_FOLLOWING)"));
+                assert(await evaluate("document.querySelector('.profile-posts').innerText.includes(" + JSON.stringify(language === 'bn' ? 'সাম্প্রতিক পোস্ট' : 'Recent posts') + ")"));
+                assert(await evaluate("!!document.querySelector('.social-post-meta time') && !!document.querySelector('.social-post-meta .fa-location-dot')"));
+                assert(await evaluate("document.querySelector('.social-post-wall-separator')?.textContent.trim() === '·'"));
+                for (const width of [1366, 390, 320]) {
+                    await resize(width, 844);
+                    assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+                    assert(await evaluate("[...document.querySelectorAll('.social-post-header')].every(header => header.querySelector('.social-post-identity').getBoundingClientRect().bottom <= header.querySelector('.social-post-meta').getBoundingClientRect().top + 1)"), 'time and place follow the author/wall row');
+                    assert(await evaluate("!!document.querySelector('.profile-posts > .social-composer')"), 'Home composer is in the posts column');
+                    assert(await evaluate("document.querySelector('.social-composer').getBoundingClientRect().bottom <= document.querySelector('.profile-posts h2').getBoundingClientRect().top"), 'Home composer precedes Recent posts');
+                    if (width === 1366) assert(await evaluate("document.querySelector('.social-composer').getBoundingClientRect().left >= document.querySelector('.profile-summary').getBoundingClientRect().right"), 'Home composer is right of the introduction');
+                    assert.equal(await evaluate("getComputedStyle(document.querySelector('.social-composer-prompt')).textAlign"), 'center');
+                    assert.equal(await evaluate("getComputedStyle(document.querySelector('.social-composer-prompt')).borderTopColor"), 'rgb(91, 192, 222)');
+                    assert(!await evaluate("document.querySelector('.social-composer-hint')"));
+                    await screenshot('library-home-' + language + '-' + width);
+                }
+                for (const [tab, source] of [['posts', 'posts'], ['tagged', 'tagged-posts']]) {
+                    await evaluate("document.querySelector('[data-tab=" + tab + "]').click()");
+                    await waitFor("document.querySelector('.post-feed')?.dataset.source === '/api/libraries/765432/" + source + "'", tab + ' feed');
+                    assert.equal(await evaluate("new URL(location.href).searchParams.get('tab')"), tab);
+                }
+                await evaluate("document.querySelector('[data-tab=about]').click()");
+                await waitFor("document.querySelector('.guest-library')", 'full library info');
+                await evaluate("document.querySelector('[data-tab=home]').click()");
+                await waitFor("document.querySelectorAll('.social-post').length === 3", 'return to Home');
+                assert.equal(await evaluate("new URL(location.href).searchParams.get('tab')"), null);
+                assert.equal(await evaluate("new URL(location.href).searchParams.get('source')"), 'qr');
+            });
+        }
+        await check('library Home retries an activity request without duplicate posts', async () => {
+            scenario.libraryHome = { failRemaining: 1 };
+            await navigate(base + '/libraries/' + fixtureLibrary.id);
+            await waitFor("document.querySelector('.post-feed [role=alert]')", 'activity failure');
+            await evaluate("document.querySelector('.post-feed-pagination button').click()");
+            await waitFor("document.querySelectorAll('.social-post').length === 3", 'activity retry');
+            assert.equal(await evaluate("document.querySelectorAll('[data-post-id]').length"), 3);
         });
         assert.deepEqual(errors, [], 'Uncaught browser exceptions');
         assert.deepEqual(warnings, [], 'Unexpected browser warnings');

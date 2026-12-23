@@ -5,21 +5,25 @@
                 ><UserPhoto :user="post.user" size="40"
             /></router-link>
             <div class="social-post-author">
-                <router-link :to="profilePath(post.user)"
+                <div class="social-post-identity"><router-link :to="profilePath(post.user)"
                     >{{ post.user.first_name }} {{ post.user.surname }}</router-link
                 >
                 <template v-if="post.postable_type === 'App\\Models\\Library' && post.postable">
-                    ·
+                    <span class="social-post-wall-separator" aria-hidden="true">·</span>
                     <router-link :to="profilePath(post.postable, true)">{{
                         post.postable.name
                     }}</router-link></template
-                >
-                <span v-if="post.location_library" class="block text-sm text-muted">
-                    <i class="fas fa-location-dot" aria-hidden="true" />
-                    {{ $i18n.locale === 'bn' ? 'স্থান:' : 'Place:' }}
-                    <router-link :to="profilePath(post.location_library, true)">{{ post.location_library.name }}</router-link>
-                </span>
-                <time :datetime="post.created_at">{{ momentFromNow(post.created_at) }}</time>
+                ></div>
+                <div class="social-post-meta">
+                    <time :datetime="post.created_at">{{ momentFromNow(post.created_at) }}</time>
+                    <template v-if="post.location_library">
+                        <span class="social-post-place-separator" aria-hidden="true">·</span>
+                        <router-link class="social-post-location" :to="profilePath(post.location_library, true)">
+                            <i class="fas fa-location-dot" aria-hidden="true" />
+                            <span class="sr-only">{{ $t('libraryHome.atLibrary') }}: </span>{{ post.location_library.name }}
+                        </router-link>
+                    </template>
+                </div>
             </div>
             <UiDropdown trigger-class="ui-button ui-button-link" :label="$t('social.postActions')"
                 ><template #trigger><i class="fas fa-ellipsis-h" aria-hidden="true"></i></template>

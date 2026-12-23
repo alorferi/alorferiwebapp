@@ -27,7 +27,7 @@ describe("library profile after logout", () => {
         expect(wrapper.emitted("authenticate")).toEqual([["login", undefined]]);
         await wrapper.get('[data-tab="about"]').trigger("click");
         expect(replace).toHaveBeenCalledWith({
-            path: "/Pathagar", query: { tab: undefined, source: "share" }, hash: "#shelf"
+            path: "/Pathagar", query: { tab: "about", source: "share" }, hash: "#shelf"
         });
         wrapper.unmount();
     });

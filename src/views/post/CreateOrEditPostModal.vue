@@ -44,7 +44,7 @@
                     placeholder="Choose an image or drop it here..."
                     @change="onFileChange"
                 ></UiFileInput>
-                <PostLibraryPicker v-if="show" :model-value="locationLibrary" :disabled="is_loading" @update:modelValue="setLocation" />
+                <PostLibraryPicker v-if="show" :model-value="locationLibrary" :preferred-library-id="wallLibraryId" :disabled="is_loading" @update:modelValue="setLocation" />
             </form>
             <p v-if="requestError" role="alert" class="mt-3 text-danger">{{ requestError }}</p>
         </UiModal>
@@ -74,6 +74,10 @@ export default {
   mounted: function () {},
   props: ["show", "post", "postable_type", "postable_id"],
   computed: {
+    wallLibraryId() {
+      const id = this.post ? (this.post.postable_type === 'App\\Models\\Library' ? (this.post.postable?.id || this.post.postable_id) : null) : this.newWallId;
+      return id == null ? null : String(id);
+    },
     newWallId() {
       return !this.post && ['library', 'Library', 'App\\Models\\Library'].includes(this.postable_type) ? this.postable_id : null;
     },

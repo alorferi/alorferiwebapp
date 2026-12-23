@@ -37,8 +37,8 @@ describe("guest library activities", () => {
         expect(wrapper.text()).not.toContain("hidden@example.org");
         expect(wrapper.find("script").exists()).toBe(false);
         expect(wrapper.findAll("article")).toHaveLength(4);
-        expect(wrapper.findAll('.guest-activity-group')[0].findAll('article')).toHaveLength(3);
-        expect(wrapper.findAll('.guest-activity-group')[1].findAll('article')).toHaveLength(1);
+        expect(wrapper.findAll('.guest-activity-group')[0].findAll('article')).toHaveLength(1);
+        expect(wrapper.findAll('.guest-activity-group')[1].findAll('article')).toHaveLength(3);
         await wrapper.get(".guest-book").trigger("click");
         await wrapper.get(".guest-engage button").trigger("click");
         expect(wrapper.emitted("select")).toEqual([["books"], ["posts"]]);
@@ -77,7 +77,7 @@ describe("guest library activities", () => {
         await wrapper.get(".guest-activity button").trigger("click");
         await flushPromises();
         expect(wrapper.find(".guest-contact").exists()).toBe(true);
-        expect(wrapper.findAll(".guest-activity [role=status]").map(item => item.text())).toEqual(["publicLibrary.noBooks", "publicLibrary.noPosts"]);
+        expect(wrapper.findAll(".guest-activity [role=status]").map(item => item.text())).toEqual(["publicLibrary.noPosts", "publicLibrary.noBooks"]);
         wrapper.unmount();
     });
 
@@ -115,9 +115,9 @@ describe("guest library activities", () => {
         expect(wrapper.get(".guest-contact .contact-row + .library-sharing #library-share-link").element.value)
             .toBe("https://alorferi.com/library.name");
         expect(wrapper.findAll(".library-section-heading h2").map(h => h.text()))
-            .toEqual(["publicLibrary.recentBooks", "publicLibrary.recentPosts"]);
+            .toEqual(["publicLibrary.recentPosts", "publicLibrary.recentBooks"]);
         for (const more of wrapper.findAll(".library-more")) await more.trigger("click");
-        expect(wrapper.emitted("select")).toEqual([["books"], ["posts"]]);
+        expect(wrapper.emitted("select")).toEqual([["posts"], ["books"]]);
         wrapper.unmount();
     });
 
