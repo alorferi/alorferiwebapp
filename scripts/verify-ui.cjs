@@ -254,6 +254,31 @@ async function main() {
                 });
                 return await replyApi(requestId, 200, { data: posts, links: { next: null }, meta: { current_page: 1, last_page: 1, total: 3 } });
             }
+            if (scenario.commentReactions) {
+                const target = new URL(request.url), state = scenario.commentReactions;
+                const types = { '&#x1F44D;': 'like', '&#x2764;': 'love', '&#x1F917;': 'care', '&#x1F62E;': 'wow' };
+                const selected = () => state.code ? { id: 'comment-mine', emoji_html_code: state.code, reaction_type: types[state.code], user } : null;
+                const other = { type: 'Like', attributes: { id: 'comment-other', emoji_html_code: '&#xe022;', reaction_type: 'love', user: fixtureReader } };
+                if (request.method === 'GET' && target.pathname === '/api/posts') {
+                    const post = postPage('/api/posts', 1, target.origin, true).data[0];
+                    post.attributes.comments_data = { meta: { total: 2 }, data: [1, 2].map(index => ({ type: 'Comment', attributes: {
+                        id: 'comment-' + index, body: index === 1 ? 'A reader’s thoughtful comment. পাঠাগারের বই নিয়ে একটি সুন্দর আলোচনা।' : 'Another reader joins the discussion.',
+                        created_at: '2026-12-24T00:00:00Z', user: fixtureReader, my_like: index === 1 ? selected() : null,
+                        likes_data: { data: [other], meta: { total: index === 1 ? (state.code ? 6 : 5) : 1 } }
+                    } })) };
+                    return await replyApi(requestId, 200, { data: [post], links: { next: null }, meta: { total: 1 } });
+                }
+                if (/^\/api\/comments\/comment-1\/likes(?:\/comment-mine)?$/.test(target.pathname) && ['POST', 'DELETE'].includes(request.method)) {
+                    if (state.failRemaining > 0) { state.failRemaining--; return await replyApi(requestId, 503, { message: 'Comment reaction failed.' }); }
+                    state.code = request.method === 'DELETE' ? null : JSON.parse(request.postData).emoji_html_code;
+                    state.writes++;
+                    return await replyApi(requestId, 200, { data: selected() ? { type: 'Like', attributes: selected() } : null, meta: { total: state.code ? 6 : 5 } });
+                }
+                if (request.method === 'GET' && target.pathname === '/api/comments/comment-1/likes') {
+                    state.reads++;
+                    return await replyApi(requestId, 200, { data: [other, ...(selected() ? [{ type: 'Like', attributes: selected() }] : [])], links: { next: null }, meta: { total: state.code ? 6 : 5 } });
+                }
+            }
             if (scenario.reactions) {
                 const target = new URL(request.url);
                 const state = scenario.reactions;
@@ -895,6 +920,55 @@ async function main() {
             "location.pathname === '/register' && document.querySelector('#reader-first-name') && document.querySelector('#app').classList.contains('reader-auth-active')",
             "separate signup page"
         );
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'comment-reactions') {
+        for (const language of ['en', 'bn']) {
+            await reset({ commentReactions: { code: null, writes: 0, reads: 0 } }, '', language);
+            await evaluate("localStorage.setItem('token',JSON.stringify('reader-fixture-token'))");
+            await navigate(base + '/');
+            await waitFor("document.querySelector('[data-comment-id=comment-1] .social-reaction-trigger:not(:disabled)')", 'embedded comment reactions');
+            const row = "[data-comment-id=comment-1]";
+            assert.equal(scenario.commentReactions.reads, 0, 'embedded reactions need no per-comment reads');
+            for (const width of [1366, 390, 320]) await check(`comment reactions ${language} ${width}px`, async () => {
+                await resize(width, 900);
+                await evaluate(`document.querySelector('${row}').scrollIntoView({block:'center'})`);
+                await delay(250);
+                await evaluate(`document.querySelector('${row} .social-reaction-trigger').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+                await waitFor("document.querySelector('[role=menu]')?.querySelectorAll('button').length === 4", 'comment reaction menu');
+                await screenshot(`comment-reactions-${language}-${width}`, true);
+                const care = language === 'bn' ? 'যত্ন' : 'Care';
+                await evaluate(`document.querySelector('[role=menu] [aria-label="${care}"]').click()`);
+                await waitFor(`document.querySelector('${row} .social-reaction-trigger').innerText.includes('${care}')`, 'comment Care saved');
+                assert.equal(scenario.commentReactions.code, '&#x1F917;');
+                assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+                await evaluate(`document.querySelector('${row} .social-read-more').click()`);
+                await waitFor("document.querySelector('[role=dialog]')?.innerText.includes('Cleanup')", 'comment reactor list');
+                await press('Escape');
+                await waitFor("!document.querySelector('[role=dialog]')", 'reactors closed');
+                await evaluate(`document.querySelector('${row} .social-reaction-trigger').click()`);
+                await waitFor(`document.querySelector('${row} .social-read-more').innerText.includes('5')`, 'comment reaction removed');
+                assert.equal(scenario.commentReactions.code, null);
+            });
+            await check(`comment failure preserves selection and can retry ${language}`, async () => {
+                await evaluate(`document.querySelector('${row} .social-reaction-trigger').click()`);
+                await waitFor(`document.querySelector('${row} .social-read-more').innerText.includes('6')`, 'comment Like saved');
+                scenario.commentReactions.failRemaining = 1;
+                const love = language === 'bn' ? 'ভালোবাসা' : 'Love';
+                await evaluate(`document.querySelector('${row} .social-reaction-trigger').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+                await waitFor("document.querySelector('[role=menu]')", 'failed reaction picker');
+                await evaluate(`document.querySelector('[role=menu] [aria-label="${love}"]').click()`);
+                await waitFor(`document.querySelector('${row} [role=alert]')`, 'comment failure message');
+                assert.equal(scenario.commentReactions.code, '&#x1F44D;');
+                await evaluate(`document.querySelector('${row} .social-reaction-trigger').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))`);
+                await waitFor("document.querySelector('[role=menu]')", 'retry reaction picker');
+                await evaluate(`document.querySelector('[role=menu] [aria-label="${love}"]').click()`);
+                await waitFor(`document.querySelector('${row} .social-reaction-trigger').innerText.includes('${love}')`, 'comment Love retried');
+            });
+        }
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
     }
     if (process.env.ALORFERI_BROWSER_ONLY === 'reactions') {
         await reset({ reactions: { code: null, writes: 0 } });

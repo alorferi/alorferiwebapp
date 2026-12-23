@@ -123,18 +123,12 @@ export const usePostStore = defineStore("post", {
       return appendPosts(state, payload);
     },
     pushPostComments(payload) {
-      const state = this;
-      state.postsResponse.data.forEach(function (post) {
-        if (post.attributes.id == payload.post.id) {
-          if (post.attributes.comments_data == null) {
-            post.attributes.comments_data = payload.data;
-          } else {
-            payload.data.data.forEach(function (comment) {
-              post.attributes.comments_data.data.push(comment);
-              post.attributes.comments_data.meta.total++;
-            });
-          }
-        }
+      this.reactionTargets(payload.post).forEach(post => {
+        if (!payload.append) { post.comments_data = payload.data; return; }
+        const current = post.comments_data || { data: [], meta: { total: 0 } };
+        const ids = new Set(current.data.map(row => row.attributes.id));
+        const fresh = payload.data.data.filter(row => !ids.has(row.attributes.id));
+        post.comments_data = { ...current, data: [...current.data, ...fresh], meta: { ...current.meta, total: (current.meta?.total || 0) + fresh.length } };
       });
     },
     reactionTargets(post) {
@@ -161,16 +155,12 @@ export const usePostStore = defineStore("post", {
       this.reconcileReaction({ post: packet.overhead.post, like: null, total: packet.total });
     },
     removePostComment(packet) {
-      const state = this;
-      state.postsResponse.data.forEach(function (postItem) {
-        if (postItem.attributes.id == packet.overhead.post.id) {
-          postItem.attributes.comments_data.data.forEach(function (commentItem, index, arr) {
-            if (commentItem.attributes.id == packet.overhead.comment.id) {
-              arr.splice(index, 1);
-              const meta = postItem.attributes.comments_data.meta;
-              if (meta) meta.total = Math.max(0, meta.total - 1);
-            }
-          });
+      this.reactionTargets(packet.overhead.post).forEach(post => {
+        const comments = post.comments_data;
+        if (!comments) return;
+        const rows = comments.data.filter(row => row.attributes.id !== packet.overhead.comment.id);
+        if (rows.length !== comments.data.length) {
+          post.comments_data = { ...comments, data: rows, meta: { ...comments.meta, total: Math.max(0, (comments.meta?.total || 0) - 1) } };
         }
       });
     },
