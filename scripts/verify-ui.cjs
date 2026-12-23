@@ -70,6 +70,7 @@ const user = {
 };
 const fixtureLibrary = {
     id: 765432,
+    can_post_to_wall: true,
     name: "Cleanup Fixture Library",
     unique_name: "cleanup-fixture-library",
     about: "A library kept working after unused-file cleanup.",
@@ -233,6 +234,40 @@ async function main() {
         }
         if (message.method === "Fetch.requestPaused") {
             const { requestId, request, resourceType } = message.params;
+            if (scenario.reactions) {
+                const target = new URL(request.url);
+                const state = scenario.reactions;
+                const types = { '&#x1F44D;': 'like', '&#x2764;': 'love', '&#x1F917;': 'care', '&#x1F62E;': 'wow' };
+                const selected = () => state.code ? { id: 899777, emoji_html_code: state.code, reaction_type: types[state.code], user } : null;
+                if (request.method === 'GET' && target.pathname === '/api/posts') {
+                    const post = postPage('/api/posts', 1, target.origin, true).data[0];
+                    Object.assign(post.attributes, { id: 899701, title: 'Reactions demo', body: 'Choose Like, Love, Care or Wow.', my_like: selected(),
+                        likes_data: { data: [{ attributes: { id: 899778, emoji_html_code: '&#x2764;', reaction_type: 'love', user: fixtureReader } }], meta: { total: state.code ? 24 : 23 } } });
+                    return await replyApi(requestId, 200, { data: [post], links: { next: null }, meta: { current_page: 1, last_page: 1, total: 1 } });
+                }
+                if (/^\/api\/posts\/899701\/likes(?:\/899777)?$/.test(target.pathname) && ['POST', 'DELETE'].includes(request.method)) {
+                    if (state.failRemaining > 0) { state.failRemaining--; return await replyApi(requestId, 503, { message: 'Reaction fixture failed.' }); }
+                    const data = request.postData ? JSON.parse(request.postData) : {};
+                    state.code = request.method === 'DELETE' ? null : data.emoji_html_code;
+                    state.writes = (state.writes || 0) + 1;
+                    return await replyApi(requestId, 200, { data: selected() ? { attributes: selected() } : null, meta: { total: state.code ? 24 : 23 } });
+                }
+            }
+            if (scenario.libraryPosting) {
+                const target = new URL(request.url);
+                if (request.method === 'GET' && target.pathname === '/api/libraries/' + fixtureLibrary.id + '/tagged-posts') {
+                    const post = postPage('/api/posts', 1, target.origin, true).data[0];
+                    Object.assign(post.attributes, { body: 'A reader tagged this library.', location_library: fixtureLibrary });
+                    return await replyApi(requestId, 200, { data: [post], links: { next: null }, meta: { current_page: 1, last_page: 1, total: 1 } });
+                }
+                const locations = target.pathname === '/api/public/libraries';
+                if (request.method === 'GET' && locations) {
+                    const item = { ...fixtureLibrary, id: 765433, name: 'Location Fixture Library' };
+                    const term = target.searchParams.get('term') || '';
+                    return await replyApi(requestId, 200, { data: (!term || item.name.toLowerCase().includes(term.toLowerCase())) ? [{ attributes: item }] : [], meta: { current_page: 1, last_page: 1 } });
+                }
+            }
+
             try {
                 if (
                     (["XHR", "Fetch"].includes(resourceType) || request.method === "OPTIONS") &&
@@ -771,7 +806,12 @@ async function main() {
         await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
         await delay(100);
     }
-    async function screenshot(name) {
+    async function screenshot(name, viewportOnly = false) {
+        if (viewportOnly) {
+            const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+            fs.writeFileSync(output.replace(/\.json$/, '-' + name + '.png'), Buffer.from(result.data, 'base64'));
+            return;
+        }
         const { cssContentSize } = await send("Page.getLayoutMetrics");
         const r = await send("Page.captureScreenshot", {
             format: "png",
@@ -818,6 +858,95 @@ async function main() {
             "location.pathname === '/register' && document.querySelector('#reader-first-name') && document.querySelector('#app').classList.contains('reader-auth-active')",
             "separate signup page"
         );
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'reactions') {
+        await reset({ reactions: { code: null, writes: 0 } });
+        await evaluate("localStorage.setItem('token',JSON.stringify('reader-fixture-token'))");
+        await navigate(base + '/');
+        await waitFor("document.querySelector('.social-reaction-trigger:not(:disabled)')", 'ready reaction button');
+        await check('desktop hover shows four reactions and switching preserves the total and record', async () => {
+            await resize(1366, 900);
+            const point = await pointerPosition('.social-reaction-trigger');
+            await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+            await waitFor("document.querySelector('[role=menu]')?.querySelectorAll('button').length === 4", 'hover reaction picker');
+            await screenshot('post-reactions-desktop', true);
+            await evaluate("document.querySelector('[role=menu] [aria-label=Love]').click()");
+            await waitFor("document.querySelector('.social-reaction-trigger').innerText.includes('Love') && document.querySelector('.social-engagement').innerText.includes('24')", 'love saved');
+            await evaluate("document.querySelector('.social-reaction-more').click()");
+            await waitFor("document.querySelector('[role=menu]')", 'care picker');
+            await evaluate("document.querySelector('[role=menu] [aria-label=Care]').click()");
+            await waitFor("document.querySelector('.social-reaction-trigger').innerText.includes('Care')", 'care saved');
+            assert(await evaluate("document.querySelector('.social-engagement').innerText.includes('24')"));
+            scenario.reactions.failRemaining = 1;
+            await evaluate("document.querySelector('.social-reaction-more').click()");
+            await waitFor("document.querySelector('[role=menu]')", 'wow picker');
+            await evaluate("document.querySelector('[role=menu] [aria-label=Wow]').click()");
+            await waitFor("document.querySelector('.social-post [role=alert]')", 'failed switch remains retryable');
+            assert(await evaluate("document.querySelector('.social-reaction-trigger').innerText.includes('Care')"));
+            await evaluate("document.querySelector('.social-reaction-more').click()");
+            await waitFor("document.querySelector('[role=menu]')", 'retry picker');
+            await evaluate("document.querySelector('[role=menu] [aria-label=Wow]').click()");
+            await waitFor("document.querySelector('.social-reaction-trigger').innerText.includes('Wow')", 'wow saved');
+            await evaluate("document.querySelector('.social-reaction-trigger').click()");
+            await waitFor("document.querySelector('.social-engagement').innerText.includes('23')", 'reaction removed');
+            assert.equal(scenario.reactions.code, null);
+        });
+        await check('mobile long press opens the picker without toggling; keyboard and Bengali labels remain accessible', async () => {
+            await resize(320, 844);
+            await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+            const point = await pointerPosition('.social-reaction-trigger');
+            const writes = scenario.reactions.writes;
+            await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...point, radiusX: 3, radiusY: 3, force: 1 }] });
+            await waitFor("document.querySelector('[role=menu]')", 'touch hold picker');
+            await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+            assert.equal(scenario.reactions.writes, writes);
+            await screenshot('post-reactions-mobile', true);
+            await evaluate("document.querySelector('[role=menu] [aria-label=Care]').click()");
+            await waitFor("document.querySelector('.social-reaction-trigger').innerText.includes('Care')", 'touch reaction saved');
+            assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+            await evaluate("document.querySelector('.social-reaction-trigger').focus()");
+            await press('ArrowDown');
+            await waitFor("document.activeElement.getAttribute('aria-label') === 'Like'", 'keyboard first reaction');
+            await press('End');
+            assert.equal(await evaluate("document.activeElement.getAttribute('aria-label')"), 'Wow');
+            await press('Enter');
+            await waitFor("document.querySelector('.social-reaction-trigger').innerText.includes('Wow')", 'keyboard selection');
+            await evaluate(app + ".$stores.language.setActiveLanguage('bn');" + app + ".$i18n.locale='bn'");
+            await evaluate("document.querySelector('.social-reaction-more').click()");
+            await waitFor("document.querySelector('[role=menu] [aria-label=ভালোবাসা]')", 'Bengali reactions');
+            await screenshot('post-reactions-mobile-bn', true);
+            await press('Escape');
+        });
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'library-posts') {
+        await reset();
+        await evaluate(app + '.$stores.user.setActiveUser(' + JSON.stringify(user) + ')');
+        await checkLibraryPosting();
+        scenario.libraryPosting = true;
+        await evaluate("localStorage.setItem('token',JSON.stringify('reader-fixture-token'))");
+        await navigate(base + '/libraries/' + fixtureLibrary.id + '?tab=tagged');
+        await check('library tagged tab shows reader posts separately and preserves tab URLs at mobile sizes', async () => {
+            await waitFor("document.querySelector('[data-tab=tagged][aria-current]') && document.querySelector('.social-post')", 'tagged posts tab');
+            assert(await evaluate("document.querySelector('.social-post').innerText.includes('A reader tagged this library.')"));
+            assert.equal(await evaluate("document.querySelector('.post-feed').getAttribute('data-source')"), '/api/libraries/' + fixtureLibrary.id + '/tagged-posts');
+            for (const width of [1366, 390, 320]) {
+                await resize(width, 844);
+                assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+                if (width < 600) assert.equal(await evaluate("getComputedStyle(document.querySelector('[data-tab=tagged]')).whiteSpace"), 'nowrap');
+                await screenshot('library-tagged-posts-' + width);
+            }
+            await evaluate("document.querySelector('[data-tab=posts]').click()");
+            await waitFor("document.querySelector('.post-feed')?.getAttribute('data-source') === '/api/libraries/765432/posts'", 'official posts tab');
+            assert.equal(await evaluate("new URL(location.href).searchParams.get('tab')"), 'posts');
+        });
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({base, mockedBackend:true, results, errors, warnings}, null, 2));
+        return;
     }
     await check("SEO directory stays public with URL search, pagination, metadata and retry", async () => {
         for (const [lang, width] of [["bn", 390], ["en", 1200]]) {
@@ -3048,6 +3177,62 @@ async function main() {
         await confirmModal();
         await waitFor("!document.querySelector('[role=dialog]')", "post retry");
     });
+    async function checkLibraryPosting() {
+      await check("post editor keeps its wall context and puts Place below images", async () => {
+        scenario.libraryPosting = true;
+        await mountModal('CreateOrEditPostModal', { postable_type: 'User' });
+        await waitFor("document.querySelector('[data-library-picker=location] button')", 'place picker');
+        assert(!await evaluate("document.querySelector('[data-library-picker=wall]')"));
+        assert.equal(await evaluate("document.querySelectorAll('[role=dialog] [data-library-picker]').length"), 1);
+        assert(await evaluate("Boolean(document.querySelector('[role=dialog] input[type=file]').compareDocumentPosition(document.querySelector('[data-library-picker=location]')) & Node.DOCUMENT_POSITION_FOLLOWING)"));
+        await evaluate("(() => {const input=document.querySelector('[role=dialog] textarea');input.value='Library discussion draft';input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-library-picker=location] > button').click();})()");
+        await waitFor("document.querySelector('[data-library-picker=location] li button')", 'place choices');
+        await evaluate("document.querySelector('[data-library-picker=location] li button').click()");
+        assert.equal(await evaluate("document.querySelector('[role=dialog] textarea').value"), 'Library discussion draft');
+        assert.equal(await evaluate("qaHost.$refs.subject.locationLibrary.id"), 765433);
+        for (const language of ['en', 'bn']) {
+            await evaluate(`qaHost.$stores.language.activeLanguage=${JSON.stringify(language)};qaHost.$i18n.locale=${JSON.stringify(language)}`);
+            await waitFor(`document.querySelector('[data-library-picker=location] > button').innerText.startsWith(${JSON.stringify(language === 'bn' ? 'স্থান:' : 'Place:')})`, 'translated place label');
+            for (const width of [1366, 390, 320]) {
+                await resize(width, 844);
+                assert(await evaluate("document.documentElement.scrollWidth <= innerWidth + 1"));
+                await screenshot('post-place-editor-' + language + '-' + width);
+            }
+        }
+        await evaluate("qaFail=true");
+        await confirmModal();
+        await waitFor("document.querySelector('[role=dialog] [role=alert]')", 'save failure keeps draft');
+        assert.equal(await evaluate("document.querySelector('[role=dialog] textarea').value"), 'Library discussion draft');
+        await evaluate("qaFail=false");
+        await confirmModal();
+        await waitFor("!document.querySelector('[role=dialog]')", 'personal post saved');
+        const values = await evaluate("qaCalls.findLast(c=>c.type==='storeUserPost').values");
+        assert(!Object.hasOwn(values, 'library_id'));
+        assert.equal(values.location_library_id, '765433');
+        await mountModal('CreateOrEditPostModal', { postable_type: 'library', postable_id: fixtureLibrary.id });
+        assert(!await evaluate("document.querySelector('[data-library-picker=wall]')"));
+        await evaluate("(() => {const input=document.querySelector('[role=dialog] textarea');input.value='Official library wall discussion';input.dispatchEvent(new Event('input',{bubbles:true}));})()");
+        await confirmModal();
+        await waitFor("!document.querySelector('[role=dialog]')", 'wall post saved');
+        const wallCreate = await evaluate("qaCalls.findLast(c=>c.type==='storeUserPost').values");
+        assert.equal(wallCreate.library_id, String(fixtureLibrary.id));
+        await mountModal('CreateOrEditPostModal', { post: { id: 123, title: 'Keep title', body: 'Old discussion', postable_type: 'App\\Models\\Library', postable: fixtureLibrary, location_library: { id: 765433, name: 'Location Fixture Library' } } });
+        assert(!await evaluate("document.querySelector('[data-library-picker=wall]')"));
+        await evaluate("document.querySelector('[data-library-picker=location] > button').click()");
+        await waitFor("document.querySelector('[data-library-picker=location] .ui-button-link')", 'remove place option');
+        await evaluate("document.querySelector('[data-library-picker=location] .ui-button-link').click()");
+        await confirmModal();
+        await waitFor("!document.querySelector('[role=dialog]')", 'old post edited in place');
+        const edit = await evaluate("qaCalls.findLast(c=>c.type==='updateUserPost').values");
+        assert(!Object.hasOwn(edit, 'library_id'));
+        assert.equal(edit.location_library_id, '');
+        assert.equal(edit.title, 'Keep title');
+        delete scenario.libraryPosting;
+        await evaluate("qaHost.$i18n.locale='en'");
+        await resize(1366);
+      });
+    }
+    await checkLibraryPosting();
     await check("all five image pickers preserve File models, previews and multipart field names", async () => {
         for (const [name, props, field] of [
             ["UploadMyPhotoModal", {}, "photo"],

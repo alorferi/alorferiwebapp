@@ -16,6 +16,7 @@
             </section>
         </template>
         <template #posts><LibraryTimeline :library="library" /></template>
+        <template #tagged><PostFeed :source="'/api/libraries/' + library.id + '/tagged-posts'" :empty-message="$i18n.locale === 'bn' ? 'এখনও কোনো ট্যাগ করা পোস্ট নেই।' : 'No tagged posts yet.'" /></template>
         <template #books><ShowLibraryBooks :library="library" /></template>
         <template #members><ShowLibraryMembers :library="library" /></template>
         <template #library-details>
@@ -28,7 +29,7 @@
                     </div>
                 </dl>
             </details>
-            <router-link v-if="membership" class="profile-action my-3" :to="{ name: 'membership-fees', params: { id: library.id, member: membership.id } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
+            <router-link v-if="membership && $router.hasRoute('membership-fees')" class="profile-action my-3" :to="{ name: 'membership-fees', params: { id: library.id, member: membership.id } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
         </template>
     </ProfileLayout>
     <LibraryFollowersModal :show="showFollowers" :library="library" @updateVisibleState="showFollowers = $event" />
@@ -36,6 +37,7 @@
         @onUpdateVisibleState="showRequest = $event" @onClickOk="requested = true" />
 </template>
 <script>
+import PostFeed from "@/views/post/PostFeed.vue";
 import ProfileLayout from "@/components/profile/ProfileLayout.vue";
 import LibraryLogoWithUpload from "./LibraryLogoWithUpload";
 import LibraryCoverPhotoWithUpload from "./LibraryCoverPhotoWithUpload";
@@ -49,7 +51,7 @@ import { aboutText, addressText, clockTime, emailUrl, libraryFacts, phoneUrl } f
 
 export default {
     name: "LibraryPager",
-    components: { ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline,
+    components: { PostFeed, ProfileLayout, LibraryLogoWithUpload, LibraryCoverPhotoWithUpload, LibraryTimeline,
         ShowLibraryMembers, ShowLibraryBooks, LibraryFollowersModal, CreateLibraryMemberRequestModal,
         // Keep the existing dynamic issue-history registration without adding a public tab.
         // eslint-disable-next-line vue/no-unused-components

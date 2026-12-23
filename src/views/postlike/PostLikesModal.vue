@@ -1,6 +1,6 @@
 <template>
     <div>
-        <UiModal :busy="is_loading" ref="modal" title="Likes" v-model="showLocal" ok-only close-on-confirm centered>
+        <UiModal :busy="is_loading" ref="modal" :title="$stores.language.activeLanguage === 'bn' ? 'প্রতিক্রিয়া' : 'Reactions'" v-model="showLocal" ok-only close-on-confirm centered>
             <Loading v-if="is_loading"></Loading>
 
             <LikeListItem

@@ -8,7 +8,7 @@
             v-model="showLocal"
             @opened="showModal"
             @closed="hideModal"
-            ok-title="Post"
+            :ok-title="submitLabel"
             @confirm="handleOk"
             centered
         >
@@ -29,7 +29,7 @@
                     placeholder="What do you want to discussion about?"
                     rows="4"
                     :aria-invalid="bodyState === false ? 'true' : undefined"
-                    required
+                    :required="!title.trim() && !imgFile && !imgUrl"
                 >
                 </textarea>
 
@@ -44,6 +44,7 @@
                     placeholder="Choose an image or drop it here..."
                     @change="onFileChange"
                 ></UiFileInput>
+                <PostLibraryPicker v-if="show" :model-value="locationLibrary" :disabled="is_loading" @update:modelValue="setLocation" />
             </form>
             <p v-if="requestError" role="alert" class="mt-3 text-danger">{{ requestError }}</p>
         </UiModal>
@@ -53,6 +54,7 @@
 
 <script>
 import { requestErrorMessage } from "@/components/ui/requestError";
+import PostLibraryPicker from "./PostLibraryPicker.vue";
 import UserPhoto from "../user/UserPhoto";
 import Loading from "@/components/Loading";
 // import ImageUploader from "vue-image-upload-resize";
@@ -62,6 +64,7 @@ export default {
   name: "CreateOrEditPostModal",
   components: {
     UserPhoto,
+    PostLibraryPicker,
     // ImageUploader,
     Loading
   },
@@ -71,6 +74,12 @@ export default {
   mounted: function () {},
   props: ["show", "post", "postable_type", "postable_id"],
   computed: {
+    newWallId() {
+      return !this.post && ['library', 'Library', 'App\\Models\\Library'].includes(this.postable_type) ? this.postable_id : null;
+    },
+    submitLabel() {
+      return this.$stores.language.activeLanguage === 'bn' ? (this.post ? 'পরিবর্তন সংরক্ষণ' : 'পোস্ট করুন') : (this.post ? 'Save changes' : 'Post');
+    },
     activeUser() {
       return this.$stores.user.activeUser;
     },
@@ -85,6 +94,8 @@ export default {
   },
   data() {
     return {
+      locationLibrary: null,
+      locationChanged: false,
       title: this.post == null || this.post.title == null ? "" : this.post.title,
       body: this.post == null || this.post.body == null ? "" : this.post.body,
       bodyState: null,
@@ -100,84 +111,30 @@ export default {
     onFileChange(file) {
       if (this.imgUrl && this.imgUrl.startsWith("blob:")) URL.revokeObjectURL(this.imgUrl);
       this.imgFile = file;
-      this.imgUrl = file ? URL.createObjectURL(file) : null;
+      this.imgUrl = file ? URL.createObjectURL(file) : (this.post?.image_url ? this.getApiUrl(this.post.image_url) : null);
     },
-    processUserPost(packet) {
-      const self = this;
-      if (self.post) {
-        self.$stores.userPost.updateUserPost(packet).then(() => {
-          self.hidePostModal();
-        }).catch(error => {
-          self.requestError = requestErrorMessage(error, self.$stores.language.activeLanguage);
-        }).finally(() => {
-          self.is_loading = false;
-        });
-      } else {
-        self.$stores.userPost.storeUserPost(packet).then(() => {
-          self.hidePostModal();
-        }).catch(error => {
-          self.requestError = requestErrorMessage(error, self.$stores.language.activeLanguage);
-        }).finally(() => {
-          self.is_loading = false;
-        });
-      }
+    setLocation(library) {
+      this.locationLibrary = library;
+      this.locationChanged = true;
     },
-    processLibraryPost(packet) {
-      const self = this;
-      if (self.post) {
-        self.$stores.libraryPost.updateLibraryPost(packet).then(() => {
-          self.hidePostModal();
-        }).catch(error => {
-          self.requestError = requestErrorMessage(error, self.$stores.language.activeLanguage);
-        }).finally(() => {
-          self.is_loading = false;
-        });
-      } else {
-        self.$stores.libraryPost.storeLibraryPost(packet).then(() => {
-          self.hidePostModal();
-        }).catch(error => {
-          self.requestError = requestErrorMessage(error, self.$stores.language.activeLanguage);
-        }).finally(() => {
-          self.is_loading = false;
-        });
-      }
-    },
-    createOrUpdatePostAction() {
-      const self = this;
-      let formData = new FormData();
-      if (self.imgFile) {
-        formData.append("image", self.imgFile);
-      }
-      formData.append("title", self.title == null ? "" : self.title);
-      formData.append("body", self.body == null ? "" : self.body);
-      console.log("formData", self.title, self.body);
-      console.log("self.postable_type", self.postable_type);
-      self.requestError = "";
-      self.is_loading = true;
-      switch (self.postable_type) {
-        case "user":
-        case "User":
-        case "App\\Models\\User":
-          var packet = {
-            overhead: {
-              post: self.post
-            },
-            formData: formData
-          };
-          this.processUserPost(packet);
-          break;
-        case "library":
-        case "Library":
-        case "App\\Models\\Library":
-          packet = {
-            overhead: {
-              postable_id: self.postable_id,
-              post: self.post
-            },
-            formData: formData
-          };
-          this.processLibraryPost(packet);
-          break;
+    async createOrUpdatePostAction() {
+      const formData = new FormData();
+      if (this.imgFile) formData.append('image', this.imgFile);
+      formData.append('title', this.title || '');
+      formData.append('body', this.body || '');
+      if (this.newWallId) formData.append('library_id', this.newWallId);
+      if (this.locationChanged) formData.append('location_library_id', this.locationLibrary?.id || '');
+      this.requestError = '';
+      this.is_loading = true;
+      try {
+        const packet = { overhead: { post: this.post }, formData };
+        if (this.post) await this.$stores.userPost.updateUserPost(packet);
+        else await this.$stores.userPost.storeUserPost(packet);
+        this.hidePostModal();
+      } catch (error) {
+        this.requestError = requestErrorMessage(error, this.$stores.language.activeLanguage);
+      } finally {
+        this.is_loading = false;
       }
     },
     checkFormValidity() {
@@ -186,9 +143,8 @@ export default {
       return valid;
     },
     showModal() {
-      if (this.post) {
-        this.showData();
-      }
+      this.clearData();
+      if (this.post) this.showData();
     },
     hideModal() {
       this.clearData();
@@ -196,6 +152,8 @@ export default {
     clearData() {
       this.requestError = "";
       if (this.imgUrl && this.imgUrl.startsWith("blob:")) URL.revokeObjectURL(this.imgUrl);
+      this.locationLibrary = null;
+      this.locationChanged = false;
       this.title = "";
       this.body = "";
       this.imgUrl = null;
@@ -203,7 +161,10 @@ export default {
       this.bodyState = null;
     },
     showData() {
-      this.body = this.post.body, this.imgUrl = this.getApiUrl(this.post.image_url);
+      this.title = this.post.title || '';
+      this.body = this.post.body || '';
+      this.imgUrl = this.post.image_url ? this.getApiUrl(this.post.image_url) : null;
+      this.locationLibrary = this.post.location_library || null;
       this.imgFile = null;
       this.bodyState = null;
     },

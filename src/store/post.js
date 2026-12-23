@@ -2,6 +2,15 @@ import { defineStore } from "pinia";
 import { useStores } from "./registry";
 import axios from "@/api";
 import mixin from "@/mixin";
+export function postMatchesSource(post, source) {
+  if (!source || source === '/api/posts') return true;
+  const wall = source.match(/^\/api\/libraries\/([^/]+)\/posts$/);
+  if (wall) return post.postable_type === 'App\\Models\\Library' && String(post.postable?.id) === wall[1];
+  const tagged = source.match(/^\/api\/libraries\/([^/]+)\/tagged-posts$/);
+  if (tagged) return String(post.location_library?.id) === tagged[1] && !(post.postable_type === 'App\\Models\\Library' && String(post.postable?.id) === tagged[1]);
+  const user = source.match(/^\/api\/users\/([^/]+)\/posts$/);
+  return !user || post.postable_type === 'App\\Models\\User' && String(post.postable_id || post.user?.id) === user[1];
+}
 function resetFeed(state, source = null) {
   state.postsResponse = {
     data: [],
@@ -59,17 +68,21 @@ export const usePostStore = defineStore("post", {
       const state = this;
       const id = String(newPost.attributes.id);
       state.postsResponse.data = state.postsResponse.data.filter(post => String(post.attributes.id) !== id);
-      state.postsResponse.data.unshift(newPost);
+      if (postMatchesSource(newPost.attributes, state.postsPaging.source)) state.postsResponse.data.unshift(newPost);
     },
     updatePostToFeed(updatedPost) {
       const state = this;
-      state.postsResponse.data.forEach(function (postItem) {
-        if (postItem.attributes.id == updatedPost.attributes.id) {
-          postItem.attributes.title = updatedPost.attributes.title;
-          postItem.attributes.body = updatedPost.attributes.body;
-          postItem.attributes.image_url = updatedPost.attributes.image_url == null ? null : updatedPost.attributes.image_url + "?rand=" + Date.now();
-        }
-      });
+      const updated = updatedPost.attributes;
+      if (!postMatchesSource(updated, state.postsPaging.source)) {
+        state.postsResponse.data = state.postsResponse.data.filter(item => item.attributes.id !== updated.id);
+        return;
+      }
+      const item = state.postsResponse.data.find(item => item.attributes.id === updated.id);
+      if (item) {
+        const engagement = Object.fromEntries(['comments_data', 'likes_data', 'my_like'].filter(key => updated[key] == null).map(key => [key, item.attributes[key]]));
+        Object.assign(item.attributes, updated, engagement);
+        if (updated.image_url) item.attributes.image_url = updated.image_url + '?rand=' + Date.now();
+      }
     },
     removePost(post) {
       const state = this;
@@ -121,47 +134,28 @@ export const usePostStore = defineStore("post", {
         }
       });
     },
+    reactionTargets(post) {
+      return [...new Set([post, ...this.postsResponse.data.filter(item => item.attributes.id === post.id).map(item => item.attributes)])];
+    },
     pushPostLikes(payload) {
-      const state = this;
-      state.postsResponse.data.forEach(function (post) {
-        if (post.attributes.id == payload.post.id) {
-          if (post.attributes.likes_data == null) {
-            post.attributes.likes_data = payload.data;
-          } else {
-            payload.data.data.forEach(function (like) {
-              post.attributes.likes_data.data.push(like);
-              post.attributes.likes_data.meta.total++;
-            });
-          }
-        }
-      });
+      this.reactionTargets(payload.post).forEach(post => { post.likes_data = payload.data; });
     },
     pushMyLikeOnPost(payload) {
-      const state = this;
-      state.postsResponse.data.forEach(function (post) {
-        if (post.attributes.id == payload.post.id) {
-          if (post.attributes.my_like == null) {
-            post.attributes.my_like = payload.my_like;
-          }
-        }
+      this.reactionTargets(payload.post).forEach(post => { post.my_like = payload.my_like; });
+    },
+    reconcileReaction({ post, like, total }) {
+      this.reactionTargets(post).forEach(current => {
+        const previous = current.my_like;
+        const likes = current.likes_data || { data: [], meta: { total: 0 } };
+        const before = likes.meta?.total ?? likes.data.length;
+        const rows = likes.data.filter(item => item.attributes.id !== previous?.id && item.attributes.id !== like?.id);
+        if (like) rows.unshift({ type: 'Like', attributes: like });
+        current.likes_data = { ...likes, data: rows, meta: { ...likes.meta, total: total ?? Math.max(0, before + (like ? 1 : 0) - (previous ? 1 : 0)) } };
+        current.my_like = like;
       });
     },
     removeMyLikeFromPost(packet) {
-      const state = this;
-      state.postsResponse.data.forEach(function (post) {
-        if (post.attributes.id == packet.overhead.post.id) {
-          if (post.attributes.my_like != null) {
-            post.attributes.likes_data.data.forEach(function (likeItem, index, arr) {
-              if (likeItem.attributes.id == post.attributes.my_like.id) {
-                arr.splice(index, 1);
-              }
-            });
-            const meta = post.attributes.likes_data.meta;
-            if (meta) meta.total = Math.max(0, meta.total - 1);
-            post.attributes.my_like = null;
-          }
-        }
-      });
+      this.reconcileReaction({ post: packet.overhead.post, like: null, total: packet.total });
     },
     removePostComment(packet) {
       const state = this;

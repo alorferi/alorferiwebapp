@@ -2,6 +2,24 @@
 
 Library-based social network built with Vue 3, Pinia, Vue Router, Vite and Tailwind CSS 4.
 
+## Library wall posts and locations
+
+Create a personal post from the feed, or open a library wall to create an official library post. The editor takes its wall from that entry point and has no destination selector. Editing a post from either the feed or a wall preserves its existing wall, image, engagement and original date.
+
+Every signed-in reader can tag one public library with the **Place / স্থান** control below image upload and preview. Places can be changed or removed without moving the post. The library profile has separate Posts and Tagged posts tabs; tagged content does not imply official publication and full tagged lists require login.
+
+Deploy the backend `2026_12_23_000001_add_library_location_to_posts.php` migration and APIs first. Authorized wall posts follow library privacy, and edits preserve explicit hidden choices. Edits omit `library_id` to preserve the current wall; the compatible API still supports legacy clients. Picker failures retain the draft and place. The browser-only fixtures never ship in production.
+
+Run `npm test`, `npm run lint` and `npm run build`. For focused Chrome checks, start `npm run dev -- --mode browser-test`, then run `ALORFERI_BROWSER_ONLY=library-posts npm run test:browser -- http://127.0.0.1:8080 /tmp/alorferi-library-ui-results.json`. This covers personal/wall creation, wall-preserving edits, bottom placement and Bengali/English labels, draft recovery and the tagged tab at desktop/mobile widths with mocked APIs.
+
+## Post reactions
+
+Posts offer four reactions: 👍 Like, ❤️ Love, 🤗 Care and 😮 Wow. Hover over the reaction action on desktop or press and hold it on mobile web to open the floating picker. The adjacent menu button also opens it with keyboard support. A normal click/tap adds Like when empty or removes the current reaction; choosing another emoji replaces it without changing the total. Escape/outside interaction dismisses the picker, and scrolling cancels a pending touch hold.
+
+Deploy the backend reaction API before the web/Android clients; no new migration is needed. The API keeps existing like routes and `emoji_html_code`, adds `reaction_type`, and returns `meta.total` after writes. Legacy heart codes remain readable. Failed writes preserve the old reaction and count and allow retry.
+
+Run `ALORFERI_BROWSER_ONLY=reactions npm run test:browser -- http://127.0.0.1:8081 /tmp/alorferi-reactions-ui-results.json` against a Vite `--mode browser-test --port 8081` server for the focused hover, touch, keyboard, switching/count and failure/retry checks. APIs are mocked in that runner.
+
 ## Manual production deployment
 
 The [Deploy to Production workflow](.github/workflows/deploy.yml) runs only through **Actions → Deploy to Production → Run workflow**, with `master` selected. It uses the protected `production` environment and deploys that exact commit over SSH. An advanced remote branch, dirty server checkout or divergent history stops the deployment.

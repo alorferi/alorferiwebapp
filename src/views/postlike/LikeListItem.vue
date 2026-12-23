@@ -7,13 +7,14 @@
                     {{ like.user.surname }}
                 </h6>
 
-                <div v-html="like.emoji_html_code"></div>
+                <div :aria-label="reaction[$stores.language.activeLanguage === 'bn' ? 'bn' : 'en']">{{ reaction.emoji }}</div>
             </div>
         </div>
     </div>
 </template>
 
 <script>
+import { reactionFor } from "@/components/social/reactions";
 import UserPhoto from "@/views/user/UserPhoto";
 export default {
   name: "likeListItem",
@@ -29,6 +30,7 @@ export default {
   },
   methods: {},
   computed: {
+    reaction() { return reactionFor(this.like); },
     isMylike() {
       return this.like.user.id == this.$stores.user.activeUser.id;
     }

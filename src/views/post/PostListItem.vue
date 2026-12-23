@@ -14,6 +14,11 @@
                         post.postable.name
                     }}</router-link></template
                 >
+                <span v-if="post.location_library" class="block text-sm text-muted">
+                    <i class="fas fa-location-dot" aria-hidden="true" />
+                    {{ $i18n.locale === 'bn' ? 'স্থান:' : 'Place:' }}
+                    <router-link :to="profilePath(post.location_library, true)">{{ post.location_library.name }}</router-link>
+                </span>
                 <time :datetime="post.created_at">{{ momentFromNow(post.created_at) }}</time>
             </div>
             <UiDropdown trigger-class="ui-button ui-button-link" :label="$t('social.postActions')"

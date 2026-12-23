@@ -2,23 +2,15 @@
     <div>
         <div class="social-engagement">
             <button v-if="likeCount" type="button" @click="showLikesModal = true">
-                <i class="far fa-thumbs-up" aria-hidden="true"></i> <span v-if="myLike">{{ $t("social.you") }} · </span
-                >{{ likeCount }} {{ $t("social.likes") }}</button
+                <span v-for="item in reactionIcons" :key="item.type" aria-hidden="true">{{ item.emoji }}</span> <span v-if="myLike">{{ $t("social.you") }} · </span
+                >{{ likeCount }} {{ bengali ? "প্রতিক্রিয়া" : "reactions" }}</button
             ><span v-else></span>
             <button v-if="commentCount" type="button" @click="focusComment">
                 {{ commentCount }} {{ $t("social.comments") }}
             </button>
         </div>
         <div class="social-post-actions">
-            <button
-                type="button"
-                class="ui-button ui-button-link"
-                :disabled="likeBusy || !likeReady"
-                :aria-pressed="myLike ? 'true' : 'false'"
-                @click="onClikcLike"
-            >
-                <i class="far fa-thumbs-up" aria-hidden="true"></i>{{ $t(myLike ? "social.liked" : "social.like") }}
-            </button>
+            <ReactionButton :reaction="myLike" :disabled="likeBusy || !likeReady" @toggle="onClikcLike" @select="selectReaction" />
             <button type="button" class="ui-button ui-button-link" @click="focusComment">
                 <i class="far fa-comment" aria-hidden="true"></i>{{ $t("social.comment") }}
             </button>
@@ -42,6 +34,8 @@
     </div>
 </template>
 <script>
+import ReactionButton from '@/components/social/ReactionButton.vue';
+import { reactionFor, reactions } from '@/components/social/reactions';
 import CreatePostComment from "./CreatePostComment";
 import CommentListItem from "./CommentListItem";
 import Loading from "@/components/Loading";
@@ -51,6 +45,7 @@ export default {
   props: ["post"],
   components: {
     CreatePostComment,
+    ReactionButton,
     CommentListItem,
     Loading,
     PostLikesModal
@@ -66,6 +61,12 @@ export default {
     };
   },
   computed: {
+    bengali() { return this.$stores.language.activeLanguage === 'bn'; },
+    reactionIcons() {
+      const seen = new Set();
+      return [this.myLike, ...this.likes.map(item => item.attributes)].filter(Boolean).map(reactionFor)
+        .filter(item => !seen.has(item.type) && seen.add(item.type)).slice(0, 3);
+    },
     comments() {
       return this.post.comments_data && this.post.comments_data.data || [];
     },
@@ -76,7 +77,7 @@ export default {
       return this.post.my_like;
     },
     likeCount() {
-      return this.post.likes_data && this.post.likes_data.meta && this.post.likes_data.meta.total || this.likes.length;
+      return this.post.likes_data?.meta?.total ?? this.likes.length;
     },
     commentCount() {
       return this.post.comments_data && this.post.comments_data.meta && this.post.comments_data.meta.total || this.comments.length;
@@ -106,17 +107,22 @@ export default {
     focusComment() {
       this.$refs.comment.focusInput();
     },
-    async onClikcLike() {
+    onClikcLike() { return this.saveReaction(this.myLike ? null : reactions[0]); },
+    selectReaction(reaction) {
+      if (reactionFor(this.myLike)?.type === reaction.type) return;
+      return this.saveReaction(reaction);
+    },
+    async saveReaction(reaction) {
       if (this.likeBusy || !this.likeReady) return;
       this.likeBusy = true;
       this.actionError = false;
       try {
-        await this.$actions[this.myLike ? "deletePostLike" : "storePostLike"]({
+        await this.$actions[reaction ? "storePostLike" : "deletePostLike"]({
           overhead: {
             post: this.post
           },
           payload: {
-            emoji_html_code: "&#x1F44D;"
+            emoji_html_code: reaction?.code || this.myLike?.emoji_html_code
           }
         });
       } catch (error) {

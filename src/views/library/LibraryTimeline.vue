@@ -1,6 +1,6 @@
 <template>
     <div>
-        <CreateLibraryPost v-if="hasMemberPermission('library_edit')" :library="library" class="mb-4" />
+        <CreateLibraryPost v-if="library.can_post_to_wall" :library="library" class="mb-4" />
         <ShowLibraryPosts :library="library" />
     </div>
 </template>

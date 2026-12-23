@@ -49,7 +49,7 @@ export function installBrowserHarness(app,context){
         stores.complain.complainTypesResponse={data:['Spam','Abuse']};
         for(const [name,[owner,method]] of Object.entries(actions))stores[owner][method]=payload=>{
             const form=payload&&(payload.formData||payload.payload&&payload.payload.formData);
-            window.qaCalls.push({type:name,keys:form?[...form.keys()]:payload?Object.keys(payload):[]});
+            window.qaCalls.push({type:name,keys:form?[...form.keys()]:payload?Object.keys(payload):[],values:form?Object.fromEntries([...form.entries()].filter(([key])=>['library_id','location_library_id','title','body'].includes(key))):{}});
             if(window.qaFail)return Promise.reject({response:{data:{message:'Fixture request failed.'}}});
             if(window.qaHold)return new Promise(resolve=>{window.qaResolve=resolve;});
             return Promise.resolve({data:{data:{attributes:{id:1}}}});

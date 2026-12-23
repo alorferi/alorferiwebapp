@@ -29,11 +29,11 @@
                     @join="$emit('join')" @followers="followers" @report="$emit('report')" @block="$emit('block')" />
             </div>
         </article>
-        <nav class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
+        <nav ref="tabs" class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
             <button v-for="tab in tabs" :key="tab" type="button" class="ui-nav-link" :data-tab="tab"
                 :aria-current="active === tab && (!guest || library) ? 'page' : undefined" @click="select(tab)">
                 <i :class="'fas fa-' + icons[tab]" aria-hidden="true" />
-                {{ $t(tab === 'posts' ? 'preview.posts' : library && tab === 'about' ? 'publicLibrary.info' : 'social.' + tab) }}
+                {{ tab === 'tagged' ? ($i18n.locale === 'bn' ? 'ট্যাগ করা পোস্ট' : 'Tagged posts') : $t(tab === 'posts' ? 'preview.posts' : library && tab === 'about' ? 'publicLibrary.info' : 'social.' + tab) }}
             </button>
         </nav>
         <div v-if="!guest || (library && active === 'about')" ref="content" class="profile-content">
@@ -69,7 +69,7 @@ export default {
     components: { ProfileCover, ProfileActions, LibraryOverview },
     props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
     emits: ["authenticate", "join", "followers", "following", "report", "block"],
-    data: () => ({ brand, failed: false, icons: { posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
+    data: () => ({ brand, failed: false, icons: { tagged: "location-dot", posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
     computed: {
         title() {
             return this.library || this.guest ? this.record.name : [this.record.first_name, this.record.surname].filter(Boolean).join(" ");
@@ -83,7 +83,7 @@ export default {
             const { village, police_station, district } = this.record.address;
             return addressText({ village: village || police_station?.name, district });
         },
-        tabs() { return this.library ? ["about", "posts", "books", "members"] : ["posts", "about"]; },
+        tabs() { return this.library ? ["about", "posts", "tagged", "books", "members"] : ["posts", "about"]; },
         active() {
             return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : this.tabs[0];
         },
@@ -100,12 +100,20 @@ export default {
             return stats;
         }
     },
+    watch: { active() { this.revealTab(); } },
     mounted() {
+        this.revealTab();
         this.$stores.pageTitle.profileKind = this.library ? "libraries" : "users";
         this.$stores.pageTitle.setPageTitle(this.title);
         if (!this.guest && this.active !== this.tabs[0]) this.reveal(this.active === "books");
     },
     methods: {
+        async revealTab() {
+            await this.$nextTick();
+            const tabs = this.$refs.tabs;
+            const active = tabs?.querySelector('[aria-current=page]');
+            if (active && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+        },
         number(value) { return value == null ? "—" : new Intl.NumberFormat(this.$i18n.locale).format(value); },
         followers() { if (this.guest) this.login(); else this.$emit("followers"); },
         login(tab) { this.$emit("authenticate", "login", tab); },

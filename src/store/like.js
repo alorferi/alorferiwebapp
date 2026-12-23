@@ -65,22 +65,7 @@ export const useLikeStore = defineStore("like", {
           method: "POST",
           data: packet.payload
         }).then(response => {
-          appStores.post.pushMyLikeOnPost({
-            post: packet.overhead.post,
-            my_like: response.data.data.attributes
-          });
-          var data = [];
-          data.push(response.data.data);
-          let likes = {
-            data: data,
-            meta: {
-              total: 1
-            }
-          };
-          appStores.post.pushPostLikes({
-            post: packet.overhead.post,
-            data: likes
-          });
+          appStores.post.reconcileReaction({ post: packet.overhead.post, like: response.data.data.attributes, total: response.data.meta?.total });
           resolve(response);
         }).catch(err => {
           reject(err);
@@ -98,7 +83,7 @@ export const useLikeStore = defineStore("like", {
           data: packet.payload,
           method: "DELETE"
         }).then(response => {
-          appStores.post.removeMyLikeFromPost(packet);
+          appStores.post.removeMyLikeFromPost({ ...packet, total: response.data.meta?.total });
           resolve(response);
         }).catch(err => {
           reject(err);
