@@ -374,6 +374,10 @@ async function main() {
                             }
                         }
                     }
+                    if (scenario.readerProfile && pathname === '/api/users/username-availability')
+                        return await replyApi(requestId, 200, {data: {username: new URL(request.url).searchParams.get('username'), available: true}});
+                    if (scenario.readerProfile && pathname === '/api/searches/babulmirdha')
+                        return await replyApi(requestId, 200, {data: {type: 'User', attributes: user}});
                     if (pathname === "/api/public/reader-page") {
                         const uri = new URL(request.url).searchParams.get("path") || "/";
                         const target = new URL(uri, base);
@@ -387,6 +391,7 @@ async function main() {
                         const attributes = {
                             id: library ? fixtureLibrary.id : fixtureReader.id, name: library ? fixtureLibrary.name : fixtureReader.name,
                             ...(scenario.aliases && { public_username: library ? "cleanup-fixture-library" : "test.reader" }),
+                            ...(!library && scenario.readerProfile && { intro: "বাংলা বই ও পাঠকের গল্প। Reading together.", cover_url: "/favicon.ico" }),
                             image_url: "/favicon.ico", canonical_url: "https://alorferi.com" + target.pathname,
                             ...(library ? { total_books: 103, tagline: "Read together", public_contacts: scenario.noPublicContacts ? {} : {
                                 mobile: "+8801700000000", address: "Dhaka", email: "hello@example.org", website: "https://example.org",
@@ -470,6 +475,11 @@ async function main() {
                             const record = pathname.includes("/api/users/")
                                 ? { ...user, ...data }
                                 : { ...fixtureLibrary, ...data };
+                            if (scenario.readerProfile && pathname === '/api/users/' + user.id && Object.hasOwn(data, 'username')) {
+                                record.public_username = data.username;
+                                record.profile_url = 'https://alorferi.com/' + (data.username || 'users/' + user.id);
+                                Object.assign(user, record);
+                            }
                             const body = { data: { attributes: record } };
                             if (config.holdForm) {
                                 heldSocial.push({ requestId, body });
@@ -990,6 +1000,69 @@ async function main() {
         assert.deepEqual(errors, [], 'Uncaught browser exceptions');
         assert.deepEqual(warnings, [], 'Unexpected browser warnings');
         fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'reader-profile') {
+    await check("reader profile feature: Posts first with Info beside protected posts at responsive sizes", async () => {
+        for (const language of ['bn', 'en']) {
+            await reset({ aliases: true, readerProfile: true, postPages: { short: true } }, '', language);
+            await navigate(base + '/test.reader');
+            await waitFor("document.querySelector('.reader-intro')", 'reader introduction');
+            assert.equal(await evaluate("document.querySelector('[data-tab=posts]').getAttribute('aria-current')"), 'page');
+            assert.equal(await evaluate("document.querySelector('.profile-handle').innerText"), '@test.reader');
+            assert(await evaluate("document.querySelector('.reader-intro').innerText.includes('বাংলা বই')"));
+            assert.equal(requests.slice(requestStart).filter(r => /\/api\/users\/.*\/posts/.test(r.path)).length, 0);
+            for (const width of [320, 390, 1366]) {
+                await resize(width);
+                assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+                const columns = await evaluate(`(() => {
+                    const info = document.querySelector('.reader-profile-timeline > aside').getBoundingClientRect();
+                    const posts = document.querySelector('.reader-profile-timeline > .profile-posts').getBoundingClientRect();
+                    return { info: info.toJSON(), posts: posts.toJSON() };
+                })()`);
+                if (width === 1366) assert(columns.info.right < columns.posts.left && Math.abs(columns.info.top - columns.posts.top) < 2, 'Info left, posts right');
+                else assert(columns.info.bottom <= columns.posts.top, 'Info above posts on mobile');
+                await screenshot('reader-' + language + '-' + width);
+            }
+        }
+        await evaluate("document.querySelector('[data-tab=posts]').click()");
+        await waitFor("document.querySelector('[role=dialog] #reader-login-username')", 'reader post login');
+        await loginValues(); await submitLogin();
+        await waitFor("location.pathname === '/test.reader' && new URLSearchParams(location.search).get('tab') === 'posts' && document.querySelector('.post-feed .social-post')", 'same reader posts after sign-in');
+        assert.equal(requests.slice(requestStart).filter(r => /\/follow$/.test(r.path) && r.method === 'POST').length, 0);
+        for (const width of [1366, 390, 320]) {
+            await resize(width);
+            assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+            assert(await evaluate("!!document.querySelector('.reader-profile-timeline > aside .profile-summary') && !!document.querySelector('.reader-profile-timeline > .profile-posts .post-feed')"));
+            await screenshot('reader-signed-in-' + width);
+        }
+        await evaluate("document.querySelector('[data-tab=about]').click()");
+        await waitFor("new URLSearchParams(location.search).get('tab') === 'about' && document.querySelector('.profile-content > .profile-summary')", 'explicit reader Info');
+        await evaluate("document.querySelector('[data-tab=posts]').click()");
+        await waitFor("!new URLSearchParams(location.search).has('tab') && document.querySelector('.reader-profile-timeline .post-feed')", 'default Posts route restored');
+    });
+    await check("reader profile feature: username editing preserves legacy identifiers and shows live feedback", async () => {
+        await reset({ social: { forms: true }, readerProfile: true });
+        await resize(390);
+        await loginValues(); await submitLogin();
+        await waitFor(app + '.$stores.auth.isLoggedIn', 'owner sign-in');
+        await evaluate(app + '.$router.push("/users/edit-me")');
+        await waitFor('document.querySelector("#username")', 'username field');
+        assert.equal(await evaluate('document.querySelector("#username").value'), '');
+        await setInputs({ username: 'babulmirdha' });
+        await waitFor('document.querySelector("#username-status").innerText.includes("available")', 'availability feedback');
+        assert(await evaluate('document.querySelector("#username-preview").innerText.includes("alorferi.com/babulmirdha")'));
+        assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
+        await screenshot('reader-username-editor-mobile');
+        await evaluate('document.querySelector(".edit-actions button[type=submit]").click()');
+
+        for (let i=0; i<50 && !requests.some(r => r.path === '/api/users/' + user.id && r.method === 'POST'); i++) await delay(50);
+        assert.equal(requests.filter(r => r.path === '/api/users/' + user.id && r.method === 'POST').pop().data.username, 'babulmirdha');
+        await waitFor("location.pathname === '/babulmirdha' && document.querySelector('.profile-handle')?.innerText === '@babulmirdha'", 'saved canonical reader profile');
+    });
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({base, mockedBackend: true, results, requests, errors, warnings}, null, 2));
         return;
     }
     if (process.env.ALORFERI_BROWSER_ONLY === 'comment-reactions') {

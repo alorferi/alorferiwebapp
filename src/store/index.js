@@ -16,6 +16,7 @@ import { useLibraryMemberRequestStore } from './library-member-request.js';
 import { useLibraryMemberStore } from './library-member.js';
 import { useLibraryPostStore } from './library-post.js';
 import { useLibraryStore } from './library.js';
+import { useLibraryDirectoryStore } from './library-directory.js';
 import { useLikeStore } from './like.js';
 import { useMyCartStore } from './my-cart.js';
 import { usePageTitleStore } from './page-title.js';
@@ -47,7 +48,8 @@ registerStores({
     userFollower: useUserFollowerStore,
     userFollowing: useUserFollowingStore,
     userPost: useUserPostStore,
-    user: useUserStore
+    user: useUserStore,
+    libraryDirectory: useLibraryDirectoryStore
 });
 export const pinia=createPinia();
 export const stores=useStores(pinia);

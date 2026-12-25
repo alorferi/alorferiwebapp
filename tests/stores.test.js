@@ -27,7 +27,7 @@ beforeEach(() => {
 describe('native Pinia stores', () => {
     it('creates independent state for every domain in separate app instances', () => {
         const other = freshStores();
-        expect(Object.keys(stores)).toHaveLength(23);
+        expect(Object.keys(stores)).toHaveLength(24);
         for (const name of Object.keys(stores)) {
             expect(stores[name]).not.toBe(other[name]);
             expect(stores[name].$state).not.toBe(other[name].$state);

@@ -24,7 +24,7 @@
                             ><i class="fas fa-plus" aria-hidden="true"></i>{{ $t("social.createLibrary") }}</router-link
                         >
                     </PageHeading>
-                    <router-view v-if="!$stores.user.activeUser?.requires_email_verification" :key="$route.path" />
+                    <router-view v-if="!$stores.user.activeUser?.requires_email_verification" :key="$route.path" @authenticate="openAuth" />
                     <BottomBar v-if="$route.name !== 'home'" compact />
                 </main>
             </div>
@@ -36,7 +36,7 @@
                     <button type="button" class="ui-button ui-button-outline-primary" @click="openAuth('register')">{{ $t('sign_up') }}</button>
                 </div>
             </main>
-            <div v-else><router-view /></div>
+            <div v-else><router-view @authenticate="openAuth" /></div>
             <UiModal
                 v-if="!isLoggedIn"
                 :model-value="!!authDialog"

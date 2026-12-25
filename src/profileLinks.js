@@ -26,3 +26,7 @@ export function canonicalProfile(route, record, library = false) {
     if (route.name === "library-about") query.tab = "about";
     return { path, query, hash: route.hash };
 }
+
+export function memberProfilePath(member) {
+    return '/libraries/' + encodeURIComponent(member.library_id) + '/members/' + encodeURIComponent(member.id);
+}

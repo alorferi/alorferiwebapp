@@ -5,6 +5,7 @@
         <template #avatar><UserPhotoWithUpload :user="user" size="128" /></template>
         <template #summary="{ openAbout }"><UserAbout :user="user" compact @expand="openAbout" /></template>
         <template #posts><UserTimeline :user="user" /></template>
+        <template v-if="isItMe(user)" #memberships><MyMemberships :user-id="user.id" /></template>
         <template #about><UserAbout :user="user" /></template>
     </ProfileLayout>
     <UserFollowersModal :show="showFollowers" @updateVisibleState="showFollowers = $event" :user="user" />
@@ -15,6 +16,7 @@
         blockable_type="User" :blockable_id="user.id" @didFinish="didFinishBlockingUser" />
 </template>
 <script>
+import MyMemberships from "@/components/profile/MyMemberships.vue";
 import ProfileLayout from "@/components/profile/ProfileLayout.vue";
 import UserPhotoWithUpload from "./UserPhotoWithUpload";
 import UserTimeline from "./UserTimeline";
@@ -28,7 +30,7 @@ import CreateBlockModal from "@/views/complain/CreateBlockModal.vue";
 export default {
     name: "UserPager",
     props: { user: Object },
-    components: { ProfileLayout, UserPhotoWithUpload, UserTimeline, UserAbout, UserFollowersModal, UserFollowingListModal,
+    components: { MyMemberships, ProfileLayout, UserPhotoWithUpload, UserTimeline, UserAbout, UserFollowersModal, UserFollowingListModal,
         UserCoverPhotoWithUpload, CreateReportModal, CreateBlockModal },
     data: () => ({ showFollowers: false, showFollowing: false, report: false, block: false }),
     mounted() {

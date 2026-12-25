@@ -4,6 +4,9 @@
             <button type="button" class="profile-action profile-primary" @click="$emit('books')">
                 <i class="fas fa-magnifying-glass" aria-hidden="true" />{{ $t("profilePage.findBooks") }}
             </button>
+            <router-link v-if="memberProfilePath && !guest" class="profile-action profile-secondary" :to="memberProfilePath">
+                <i class="fas fa-id-card" aria-hidden="true" />{{ $i18n.locale === 'bn' ? 'আমার সদস্য প্রোফাইল' : 'My member profile' }}
+            </router-link>
             <router-link v-if="manager" class="profile-action profile-secondary" :to="{ name: 'library-edit', params: { id: record.id } }">
                 <i class="fas fa-pen" aria-hidden="true" />{{ $t("social.editLibrary") }}
             </router-link>
@@ -47,7 +50,7 @@ import { profileShareUrl } from "@/profileLinks";
 import ProfileShare from "./ProfileShare.vue";
 export default {
     components: { ProfileShare },
-    props: { library: Boolean, record: Object, owner: Boolean, guest: Boolean, title: String, member: Boolean, pending: Boolean, manager: Boolean },
+    props: { library: Boolean, record: Object, owner: Boolean, guest: Boolean, title: String, member: Boolean, pending: Boolean, manager: Boolean, memberProfilePath: { type: String, default: '' } },
     emits: ["login", "books", "join", "followers", "about", "report", "block"],
     data: () => ({ ready: false, busy: false, error: false }),
     computed: {

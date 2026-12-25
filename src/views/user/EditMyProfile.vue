@@ -6,6 +6,7 @@
             <form id="profile-edit-form" ref="editForm" class="edit-main" :aria-busy="saving" @submit.prevent="submitForm" @input="markDirty" @change="markDirty">
                 <fieldset :disabled="saving" class="edit-fieldset">
                     <EditSection id="profile-identity" :title="copy.identity" :description="copy.identityHint"><div class="edit-fields">
+                        <ProfileUsernameField v-model="userData.username" :user-id="$stores.user.activeUser.id" :errors="errors" :disabled="saving" />
                         <EditTextField name="first_name" type="text" :label="copy.firstname" :data="userData.first_name" :errors="errors" required :maxlength="50" autocomplete="given-name" @update:field="userData.first_name = $event" />
                         <EditTextField name="surname" type="text" :label="copy.surname" :data="userData.surname" :errors="errors" :maxlength="50" autocomplete="family-name" @update:field="userData.surname = $event" />
                         <EditTextField name="nickname" type="text" :label="copy.nickname" :data="userData.nickname" :errors="errors" :maxlength="50" autocomplete="nickname" @update:field="userData.nickname = $event" />
@@ -22,6 +23,7 @@
 </template>
 <script>
 import { myProfilePath } from '@/profileLinks';
+import ProfileUsernameField from '@/components/profile/ProfileUsernameField.vue';
 import { getCurrentInstance } from 'vue';
 import ContactEditor from '@/components/ContactEditor.vue';
 import EditSection from '@/components/EditSection.vue';
@@ -32,11 +34,11 @@ import { editorText } from '@/components/editText';
 import { useEditExperience } from '@/composables/useEditExperience';
 import '@/styles/edit-page.css';
 export default {
-    name: 'EditMyProfile', components: { ContactEditor, EditSection, EditActions, EditTextField, GenderInputField },
+    name: 'EditMyProfile', components: { ProfileUsernameField, ContactEditor, EditSection, EditActions, EditTextField, GenderInputField },
     setup() { const instance = getCurrentInstance(); return useEditExperience(() => (editorText[instance.proxy.$i18n.locale] || editorText.en).discard, () => instance.proxy.$stores.auth?.isLoggedIn !== false); },
     data() {
         const user = this.$stores.user.activeUser;
-        return { userData: { first_name: user.first_name || '', surname: user.surname || '', nickname: user.nickname || '', intro: user.intro || '', address: user.address || '', dob: user.dob ? user.dob.slice(0, 10) : '', gender: user.gender || '' }, errors: {}, saving: false, saveError: false, errorMessage: '' };
+        return { originalUsername: user.public_username || '', userData: { username: user.public_username || '', first_name: user.first_name || '', surname: user.surname || '', nickname: user.nickname || '', intro: user.intro || '', address: user.address || '', dob: user.dob ? user.dob.slice(0, 10) : '', gender: user.gender || '' }, errors: {}, saving: false, saveError: false, errorMessage: '' };
     },
     computed: { profileDestination() { return myProfilePath(this.$stores.user.activeUser); }, copy() { return editorText[this.$i18n.locale] || editorText.en; } },
     methods: {
@@ -44,7 +46,10 @@ export default {
             if (this.saving) return;
             this.saving = true; this.saveError = false; this.errors = {}; this.errorMessage = '';
             try {
-                await this.$stores.user.updateMe({ formData: { ...this.userData } });
+                const formData = { ...this.userData };
+                if (formData.username === this.originalUsername) delete formData.username;
+                else if (!formData.username) formData.username = null;
+                await this.$stores.user.updateMe({ formData });
                 this.markSaved();
                 if (!this.componentLeaving) await this.$router.push(this.profileDestination);
             } catch (error) {

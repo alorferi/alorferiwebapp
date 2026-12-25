@@ -1,10 +1,5 @@
-<template><PublicLibraryDirectory /></template>
+<template><LibrariesHub @authenticate="(mode, tab) => $emit('authenticate', mode, tab)" /></template>
 <script>
-import PublicLibraryDirectory from "@/components/social/PublicLibraryDirectory.vue";
-export default {
-  name: "SearchLibraryListView",
-  components: {
-    PublicLibraryDirectory
-  }
-};
+import LibrariesHub from '@/components/social/LibrariesHub.vue';
+export default { name: 'SearchLibraryListView', components: { LibrariesHub }, emits: ['authenticate'] };
 </script>

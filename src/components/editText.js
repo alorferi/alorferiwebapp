@@ -1,7 +1,7 @@
 export const editorText = {
     en: {
         account: 'YOUR ACCOUNT', library: 'LIBRARY SETTINGS', profileTitle: 'Edit profile', profileDescription: 'A little about you. Keep your details and contact information up to date.', libraryTitle: 'Edit library', libraryDescription: 'Give readers a clear picture of your library and how to reach it.', createTitle: 'Create a library', createDescription: 'Start with the essentials. You can add more details later.',
-        back: 'Go back', identity: 'About you', identityHint: 'Your name and a short introduction.', libraryIdentity: 'Library identity', libraryIdentityHint: 'The name, story and details that help readers know your library.',
+        back: 'Go back', identity: 'About you', identityHint: 'Your name, username and introduction are visible to everyone.', libraryIdentity: 'Library identity', libraryIdentityHint: 'The name, story and details that help readers know your library.',
         personal: 'Personal details', personalHint: 'Keep your date of birth and other information accurate.', location: 'Address', locationHint: 'Where readers can find the library.', profileLocationHint: 'Your current address.',
         contacts: 'Contact information', contactHint: 'Verify a contact once. Verify again only when you change it.', contactNote: 'Your current contact stays in place until the new one is verified. No extra Save is needed after verification.',
         firstname: 'First name', surname: 'Last name', nickname: 'Preferred name', intro: 'About you', introHint: 'A short introduction or your reading interests. Up to 255 characters.', address: 'Address', dob: 'Date of birth', gender: 'Gender',
@@ -10,7 +10,7 @@ export const editorText = {
     },
     bn: {
         account: 'আপনার অ্যাকাউন্ট', library: 'পাঠাগার ব্যবস্থাপনা', profileTitle: 'প্রোফাইল সম্পাদনা', profileDescription: 'নিজের পরিচয় ও যোগাযোগের তথ্য হালনাগাদ রাখুন।', libraryTitle: 'পাঠাগার সম্পাদনা', libraryDescription: 'পরিচিতি, প্রয়োজনীয় তথ্য ও যোগাযোগের ঠিকানা এক জায়গায়।', createTitle: 'নতুন পাঠাগার', createDescription: 'প্রয়োজনীয় তথ্য দিয়ে শুরু করুন। পরে আরও তথ্য যোগ করতে পারবেন।',
-        back: 'ফিরে যান', identity: 'আপনার পরিচয়', identityHint: 'নাম ও সংক্ষিপ্ত পরিচয় লিখুন।', libraryIdentity: 'পাঠাগারের পরিচিতি', libraryIdentityHint: 'পাঠাগারের নাম ও ছোট্ট পরিচয় দিন।',
+        back: 'ফিরে যান', identity: 'আপনার পরিচয়', identityHint: 'আপনার নাম, ইউজারনেম ও এই পরিচিতি সবাই দেখতে পারবেন।', libraryIdentity: 'পাঠাগারের পরিচিতি', libraryIdentityHint: 'পাঠাগারের নাম ও ছোট্ট পরিচয় দিন।',
         personal: 'ব্যক্তিগত তথ্য', personalHint: 'জন্মতারিখ ও অন্যান্য তথ্য সঠিক রাখুন।', location: 'ঠিকানা', locationHint: 'পাঠাগারটি কোথায়, তা জানিয়ে দিন।', profileLocationHint: 'আপনার বর্তমান ঠিকানা।',
         contacts: 'যোগাযোগের তথ্য', contactHint: 'ইমেইল ও মোবাইল একবার যাচাই করুন। পরিবর্তন করলেই আবার যাচাই লাগবে।', contactNote: 'নতুন ইমেইল বা মোবাইল যাচাই না হওয়া পর্যন্ত আগেরটি থাকবে। যাচাই শেষে আবার Save করতে হবে না।',
         firstname: 'নামের প্রথম অংশ', surname: 'নামের শেষ অংশ', nickname: 'ডাকনাম', intro: 'নিজের সম্পর্কে', introHint: 'আপনার আগ্রহ বা ছোট্ট পরিচয় লিখুন। সর্বোচ্চ ২৫৫ অক্ষর।', address: 'ঠিকানা', dob: 'জন্মতারিখ', gender: 'লিঙ্গ',

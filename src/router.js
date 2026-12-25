@@ -13,7 +13,6 @@ const PrivacyPolicy = () => import("@/views/about/PrivacyPolicy.vue");
 const LoginContainer = () => import("@/views/auth/LoginContainer.vue");
 const Register = () => import("@/views/auth/Register.vue");
 // import NewsFeeds from "@/views/home/NewsFeeds.vue";
-const MyLibraryListView = () => import("@/views/library/MyLibraryListView.vue");
 const SearchLibraryListView = () => import("@/views/library/SearchLibraryListView.vue");
 const SearchUserListView = () => import("@/views/user/SearchUserListView.vue");
 const LibraryCreate = () => import("@/views/library/LibraryCreate.vue");
@@ -245,12 +244,7 @@ let router = createRouter({
   }, {
     path: "/libraries/my-libraries",
     name: "my-libraries",
-    component: MyLibraryListView,
-    leftMenu: HomeLeftMenu,
-    meta: {
-      title: "My Libraries",
-      requiresAuth: true
-    }
+    redirect: to => ({ path: '/libraries', query: { ...to.query, tab: 'my' }, hash: to.hash })
   }, {
     path: "/libraries/create",
     name: "library-create",
@@ -260,6 +254,11 @@ let router = createRouter({
       title: "Create Library",
       requiresAuth: true
     }
+  }, {
+    path: "/libraries/:library_id/members/:member_id",
+    name: "library-member-profile",
+    component: () => import("@/views/librarymember/MemberProfile.vue"),
+    meta: { requiresAuth: true, title: "Library member profile" }
   }, {
     path: "/libraries/:id",
     name: "library-show",

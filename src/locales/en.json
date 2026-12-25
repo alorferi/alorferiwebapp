@@ -47,6 +47,7 @@
     "verified": "Verified library",
     "share": "Share",
     "scan": "Scan to open this profile",
+    "qrUnavailable": "A QR code could not be created. You can copy or share the link below.",
     "link": "Profile link",
     "copy": "Copy link",
     "copied": "Link copied",

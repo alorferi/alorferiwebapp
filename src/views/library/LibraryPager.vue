@@ -1,5 +1,5 @@
 <template>
-    <ProfileLayout library :record="library" :member="!!membership" :pending="!!pending" :manager="hasMemberPermission('library_edit')"
+    <ProfileLayout library :record="library" :member="!!membership" :pending="!!pending" :manager="hasMemberPermission('library_edit')" :member-profile-path="ownMemberPath"
         @join="showRequest = true" @followers="showFollowers = true">
         <template #cover><LibraryCoverPhotoWithUpload :library="library" /></template>
         <template #avatar><LibraryLogoWithUpload :library="library" size="128" /></template>
@@ -31,7 +31,7 @@
                     </div>
                 </dl>
             </details>
-            <router-link v-if="membership && $router.hasRoute('membership-fees')" class="profile-action my-3" :to="{ name: 'membership-fees', params: { id: library.id, member: membership.id } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
+            <router-link v-if="membership" class="profile-action my-3" :to="{ path: ownMemberPath, query: { section: 'fees' } }">{{ $i18n.locale === 'bn' ? 'আমার সদস্য ফি ও রসিদ' : 'My fees and receipts' }}</router-link>
         </template>
     </ProfileLayout>
     <LibraryFollowersModal :show="showFollowers" :library="library" @updateVisibleState="showFollowers = $event" />
@@ -39,6 +39,7 @@
         @onUpdateVisibleState="showRequest = $event" @onClickOk="requested = true" />
 </template>
 <script>
+import { memberProfilePath } from "@/profileLinks";
 import PostFeed from "@/views/post/PostFeed.vue";
 import ProfileLayout from "@/components/profile/ProfileLayout.vue";
 import LibraryLogoWithUpload from "./LibraryLogoWithUpload";
@@ -62,6 +63,7 @@ export default {
     },
     data: () => ({ showFollowers: false, showRequest: false, requested: false }),
     computed: {
+        ownMemberPath() { return this.membership?.id ? memberProfilePath({ id: this.membership.id, library_id: this.library.id }) : ''; },
         library() { return this.$stores.library.library; },
         membership() { return this.getMyLibraryMembership(this.library.id); },
         pending() { return this.requested || this.getMyLibraryMemberRequest(this.library.id); },

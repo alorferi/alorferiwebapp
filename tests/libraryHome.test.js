@@ -68,10 +68,19 @@ describe('shared library Home', () => {
         expect(wrapper.emitted('authenticate')).toEqual([['login', 'tagged']]);
         expect(replace).not.toHaveBeenCalled();
     });
-    it('keeps a reader profile defaulting to its own posts', () => {
-        const { wrapper } = screen({ library: false });
+    it('opens reader Posts first with Info beside the timeline and preserves explicit tabs', async () => {
+        const { wrapper, replace } = screen({ library: false });
         expect(wrapper.find('[data-tab="home"]').exists()).toBe(false);
+        expect(wrapper.findAll('.profile-tabs [data-tab]')[0].attributes('data-tab')).toBe('posts');
+        expect(wrapper.get('[data-tab="posts"]').attributes('aria-current')).toBe('page');
+        expect(wrapper.get('.reader-profile-timeline aside').text()).toContain('Library introduction');
+        expect(wrapper.get('.profile-posts [data-feed="wall"]').exists()).toBe(true);
+        await wrapper.get('[data-tab="about"]').trigger('click');
+        expect(wrapper.find('[data-feed="wall"]').exists()).toBe(false);
+        expect(replace).toHaveBeenLastCalledWith({ path: '/our-library', query: { tab: 'about', source: 'qr' }, hash: '#profile' });
+        await wrapper.get('[data-tab="posts"]').trigger('click');
         expect(wrapper.find('[data-feed="wall"]').exists()).toBe(true);
+        expect(replace).toHaveBeenLastCalledWith({ path: '/our-library', query: { tab: undefined, source: 'qr' }, hash: '#profile' });
     });
     it('uses one combined endpoint on Home and preserves the wall-only endpoint', async () => {
         const wrapper = mount(ShowLibraryPosts, { props: { library: record, activity: true }, global: { stubs: { PostFeed: true }, mocks: { $t: key => key } } });

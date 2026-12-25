@@ -322,3 +322,15 @@
     .guest-book strong { font-size:16px; }
     .guest-engage button { padding:6px 4px; font-size:13px; }
 }
+.reader-intro { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Reader Posts: introduction on the left, timeline on the right. */
+.reader-profile-timeline { align-items: start; }
+.reader-profile-timeline > .profile-posts > .profile-invite {
+    margin-top: 0;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: start;
+}
+.reader-profile-timeline .profile-invite > div { grid-column: 1 / -1; }
+.reader-profile-timeline .profile-lock { width: 32px; height: 32px; }

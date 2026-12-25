@@ -6,6 +6,7 @@
         <div class="profile-sharing">
             <strong>{{ title }}</strong>
             <img v-if="qr" :src="qr" width="216" height="216" :alt="$t('profilePage.scan')" />
+            <p v-else>{{ $t('profilePage.qrUnavailable') }}</p>
             <label for="profile-public-link">{{ $t("profilePage.link") }}</label>
             <input id="profile-public-link" ref="link" class="ui-field" readonly :value="url" @focus="$event.target.select()" />
             <div class="flex flex-wrap gap-2 justify-center mt-3">
