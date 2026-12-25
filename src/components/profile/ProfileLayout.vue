@@ -31,13 +31,14 @@
         </article>
         <nav ref="tabs" class="profile-tabs ui-tabs" :aria-label="$t('profilePage.sections')">
             <button v-for="tab in tabs" :key="tab" type="button" class="ui-nav-link" :data-tab="tab"
-                :aria-current="active === tab && (!guest || library) ? 'page' : undefined" @click="select(tab)">
+                :aria-current="active === tab && (!guest || library || tab === 'books') ? 'page' : undefined" @click="select(tab)">
                 <i :class="'fas fa-' + icons[tab]" aria-hidden="true" />
                 {{ tabLabel(tab) }}
             </button>
         </nav>
-        <div v-if="!guest || (library && ['home', 'about'].includes(active))" ref="content" class="profile-content">
-            <LibraryOverview v-if="library && (active === 'about' || guest && active === 'home')" :record="record" :signed-in="!guest"
+        <div v-if="!guest || (!library && active === 'books') || (library && ['home', 'about'].includes(active))" ref="content" class="profile-content">
+            <ReaderBookshelf v-if="!library && active === 'books'" :key="record.id" :user-id="record.id" :owner="owner" :guest="guest" />
+            <LibraryOverview v-else-if="library && (active === 'about' || guest && active === 'home')" :record="record" :signed-in="!guest"
                 @select="guest ? login($event) : select($event)">
                 <slot v-if="!guest" name="library-details" />
             </LibraryOverview>
@@ -63,6 +64,8 @@
     </div>
 </template>
 <script>
+import ReaderBookshelf from "./ReaderBookshelf.vue";
+import { readingText } from "./readingText";
 import LibraryOverview from "./LibraryOverview.vue";
 import ProfileCover from "./ProfileCover.vue";
 import ProfileActions from "./ProfileActions.vue";
@@ -71,7 +74,7 @@ import brand from "@/assets/images/defaults/alorferi_logo_brand.png";
 import "@/styles/profile.css";
 
 export default {
-    components: { ProfileCover, ProfileActions, LibraryOverview },
+    components: { ProfileCover, ProfileActions, LibraryOverview, ReaderBookshelf },
     props: { record: { type: Object, required: true }, library: Boolean, guest: Boolean, owner: Boolean, manager: Boolean, member: Boolean, pending: Boolean },
     emits: ["authenticate", "join", "followers", "following", "report", "block"],
     data: () => ({ brand, failed: false, icons: { home: "house", tagged: "location-dot", posts: "newspaper", books: "book", members: "users", about: "circle-info" } }),
@@ -88,7 +91,7 @@ export default {
             const { village, police_station, district } = this.record.address;
             return addressText({ village: village || police_station?.name, district });
         },
-        tabs() { return this.library ? ["home", "posts", "tagged", "books", "members", "about"] : ["posts", "about"]; },
+        tabs() { return this.library ? ["home", "posts", "tagged", "books", "members", "about"] : ["posts", "about", "books"]; },
         active() {
             return this.tabs.includes(this.$route.query.tab) ? this.$route.query.tab : this.tabs[0];
         },
@@ -114,6 +117,7 @@ export default {
     },
     methods: {
         tabLabel(tab) {
+            if (!this.library && tab === 'books') return (readingText[this.$i18n.locale] || readingText.en).shelf;
             if (this.library && ['home', 'posts', 'tagged', 'about'].includes(tab)) return this.$t('libraryHome.' + tab);
             return this.$t(tab === 'posts' ? 'preview.posts' : 'social.' + tab);
         },
@@ -130,13 +134,13 @@ export default {
             await this.$nextTick();
             const panel = this.$refs.content;
             if (!panel) return;
-            if (focus) panel.querySelector("input[type=search]")?.focus({ preventScroll: true });
+            if (focus) panel.querySelector("input[type=search], input[role=combobox]")?.focus({ preventScroll: true });
             if (panel.getBoundingClientRect().top > window.innerHeight * 0.52 || panel.getBoundingClientRect().top < 104) {
                 panel.scrollIntoView({ block: "start" });
             }
         },
         async select(tab, focus = false) {
-            if (this.guest && !(this.library && ['home', 'about'].includes(tab))) return this.login(tab);
+            if (this.guest && !(!this.library && tab === 'books' || this.library && ['home', 'about'].includes(tab))) return this.login(tab);
             if (this.active !== tab || (this.guest && this.$route.query.tab)) {
                 const query = { ...this.$route.query, tab: tab === this.tabs[0] ? undefined : tab };
                 await this.$router.replace({ path: this.$route.path, query, hash: this.$route.hash });

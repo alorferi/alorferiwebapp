@@ -351,6 +351,29 @@ async function main() {
                         authorization: header("authorization"),
                     });
                     if (request.method === "OPTIONS") return await replyApi(requestId, 204, null);
+                    if (scenario.bookSuggestions) {
+                        const state = scenario.bookSuggestions;
+                        const books = [
+                            { id: 'suggestion-one', title: 'পথের পাঁচালী', authors: ['বিভূতিভূষণ বন্দ্যোপাধ্যায়'], cover_url: '/book-suggestion-missing.png' },
+                            { id: 'suggestion-two', title: 'Gitanjali — a reader’s collection of poems and stories', authors: ['Rabindranath Tagore'], cover_url: null },
+                            { id: 'suggestion-three', title: 'আরও একটি বই', authors: ['Another author'], cover_url: null }
+                        ];
+                        if (pathname === '/api/reader-books/catalog' && request.method === 'GET') {
+                            if (state.failNext) { state.failNext = false; return await replyApi(requestId, 503, { message: 'Catalog fixture unavailable' }); }
+                            const params = new URL(request.url).searchParams, page = Number(params.get('page') || 1);
+                            const rows = params.get('term') === 'nomatch' ? [] : page === 1 ? books.slice(0, 2) : books.slice(2);
+                            return await replyApi(requestId, 200, { data: rows, current_page: page, last_page: rows.length ? 2 : 1 });
+                        }
+                        if (pathname === '/api/users/' + user.id + '/bookshelf' && request.method === 'GET')
+                            return await replyApi(requestId, 200, { data: state.saved ? [state.saved] : [], current_page: 1, last_page: 1 });
+                        if (pathname === '/api/users/' + user.id + '/bookshelf/suggestion-one') {
+                            if (request.method === 'GET') return await replyApi(requestId, 404, { message: 'Not on shelf' });
+                            if (request.method === 'PUT') {
+                                state.saved = { id: 'saved-suggestion', book: books[0], ...data };
+                                return await replyApi(requestId, 200, { data: state.saved });
+                            }
+                        }
+                    }
                     if (pathname === "/api/public/reader-page") {
                         const uri = new URL(request.url).searchParams.get("path") || "/";
                         const target = new URL(uri, base);
@@ -920,6 +943,54 @@ async function main() {
             "location.pathname === '/register' && document.querySelector('#reader-first-name') && document.querySelector('#app').classList.contains('reader-auth-active')",
             "separate signup page"
         );
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'book-suggestions') {
+        for (const language of ['en', 'bn']) {
+            await reset({ bookSuggestions: {} }, '', language);
+            await loginValues(); await submitLogin();
+            await waitFor(app + '.$stores.auth.isLoggedIn', 'reader sign-in');
+            await evaluate(app + '.$router.push("/users/me?tab=books")');
+            await waitFor("document.querySelector('.reader-book-select [role=combobox]')", 'book selector');
+            const inputId = await evaluate("document.querySelector('[role=combobox]').id");
+            for (const width of [1366, 390, 320]) await check(`book suggestions ${language} ${width}px`, async () => {
+                await resize(width, 900);
+                await evaluate("document.querySelector('[role=combobox]').scrollIntoView({block:'center'})");
+                await setInputs({ [inputId]: 'বই' });
+                await waitFor("document.querySelectorAll('.reader-book-select [role=option]').length === 2", 'live book suggestions');
+                assert(await evaluate("document.querySelector('[role=listbox]').innerText.includes('বিভূতিভূষণ')"));
+                const bounds = await evaluate("document.querySelector('.reader-book-select-menu').getBoundingClientRect().toJSON()");
+                assert(bounds.left >= 0 && bounds.right <= width + 1, 'dropdown fits viewport');
+                assert(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'));
+                await screenshot('book-suggestions-' + language + '-' + width, true);
+                await press('Escape');
+                await waitFor("!document.querySelector('[role=listbox]')", 'Escape closes suggestions');
+            });
+            await check(`book suggestion empty/retry/paging/selection ${language}`, async () => {
+                await setInputs({ [inputId]: 'nomatch' });
+                await waitFor("document.querySelector('.reader-book-select-message')?.innerText.includes(" + JSON.stringify(language === 'bn' ? 'পাওয়া যায়নি' : 'No books matched') + ")", 'no matches');
+                scenario.bookSuggestions.failNext = true;
+                await setInputs({ [inputId]: 'retry' });
+                await waitFor("document.querySelector('.reader-book-select-menu [role=alert]')", 'catalog error');
+                await evaluate("document.querySelector('.reader-book-select-menu [role=alert] button').click()");
+                await waitFor("document.querySelectorAll('[role=option]').length === 2", 'catalog retry');
+                await evaluate("document.querySelector('.reader-book-select-more').click()");
+                await waitFor("document.querySelectorAll('[role=option]').length === 3", 'next suggestion page');
+                await evaluate("document.querySelector('[role=combobox]').focus()");
+                await press('ArrowDown'); await press('Enter');
+                await waitFor("document.querySelector('[role=dialog] .reader-book-form select:not(:disabled)')", 'book editor');
+                assert.equal(await evaluate("document.querySelector('.reader-visibility input').checked"), false);
+                assert.equal(requests.slice(requestStart).filter(r => r.method === 'PUT').length, 0, 'selection is not an automatic save');
+                await evaluate("document.querySelector('.reader-book-form').requestSubmit()");
+                await waitFor("!document.querySelector('[role=dialog]') && document.querySelector('.reader-book-card h3')?.innerText === 'পথের পাঁচালী'", 'private book saved');
+                assert.equal(scenario.bookSuggestions.saved.is_public, false);
+                assert.equal(scenario.bookSuggestions.saved.status, 'want_to_read');
+                assert(!await evaluate("document.querySelector('[role=listbox]')"), 'return focus keeps dropdown closed');
+            });
+        }
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
     }
     if (process.env.ALORFERI_BROWSER_ONLY === 'comment-reactions') {
         for (const language of ['en', 'bn']) {
