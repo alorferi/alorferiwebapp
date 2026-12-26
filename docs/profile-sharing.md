@@ -107,3 +107,21 @@ Reader profiles expose a Reading shelves tab. Owners add catalog books with a Se
 Release the backend reader-books API and apply `2026_12_25_000002_create_reader_books.php` before the web client. This additive migration creates the curated reading table and matches referenced UUID collations; it does not backfill reading history. No new frontend dependency is required.
 
 Run `tests/bookCatalogSelect.test.js` and the full reader checks. For mocked Chrome checks, start Vite with `--mode browser-test --port 8088`, then run `ALORFERI_BROWSER_ONLY=book-suggestions node scripts/toolchain.cjs browser http://127.0.0.1:8088 /tmp/alorferi-book-suggestions.json`. This covers English/Bengali at 1366/390/320px and selection, explicit private save, paging, retry and focus return without writing to the real database.
+
+
+## My Libraries and All Libraries
+
+`/libraries` opens a shared tabbed hub. Signed-in fresh entry defaults to My, guests to All. An explicit `tab=my` or `tab=all` wins; older public `term`/`page` links without a tab remain All. The legacy `/libraries/my-libraries` route redirects to `tab=my`, preserving filters and hash. Guest My offers login and returns to the selected tab after sign-in.
+
+The in-memory Pinia directory store keeps independent search/page/results/scroll per tab and clears both panes when the user or token changes. Stale/cancelled requests cannot replace a later query or account. Browser Back restores the list and its scroll after layout settles; navigation's temporary scroll-to-top cannot overwrite saved state. Retry explicitly invalidates the anonymous reader-page cache. My metadata is protected/noindex and receives no private anonymous bootstrap; All keeps public SSR and crawlable pagination. Create Library and empty-My browse actions remain available.
+
+Verified 183 unit tests, lint/production build and 12 mocked Chrome scenarios in English/Bengali at 1366/390/320px. Run `node scripts/toolchain.cjs vite --mode browser-test --port 8081`, then `ALORFERI_BROWSER_ONLY=libraries-hub node scripts/toolchain.cjs browser http://127.0.0.1:8081 /tmp/alorferi-libraries-browser.json`. The suite covers login return, tab/search/page state, library/back scroll restoration, legacy URLs, retry and empty membership actions without real database writes. The ordinary local page runs at `http://127.0.0.1:8080/libraries` against the local API on 8000.
+
+
+## Optional GPS library discovery
+
+Both library tabs offer Use current location. The button requests a single browser location, then sends coordinates in the POST body to the public or current-user nearby endpoint. It defaults to 10 km with 25/50 km options, combines the current name term and displays localized distances nearest first. Each tab retains its own location/radius in memory across library/back navigation. Search without location clears that tab's coordinates and restores ordinary search. Logout/account changes clear all location state.
+
+Permission denial, unsupported geolocation, unavailable location and timeout show inline guidance while normal name search remains available. Late callbacks after tab changes/unmount/session changes are ignored. Nearby URLs contain only nearby=1/radius/term/page, never coordinates; cold reload asks for another explicit location action and never automatically opens a permission prompt. HTTPS is required in production; localhost supports browser location testing.
+
+The backend nearby API must be released before the clients; no migration or dependency is needed. Run the 190-test suite, lint/build, the existing libraries-hub browser scenario and `ALORFERI_BROWSER_ONLY=libraries-gps node scripts/toolchain.cjs browser http://127.0.0.1:8081 /tmp/alorferi-gps-browser.json` against browser-test Vite. GPS browser tests use synthetic locations and mock both public/My APIs, covering English/Bengali at 1366/390/320px, radius/name/empty/retry, denied/unavailable/timeout, stale callbacks and scoped per-tab state.

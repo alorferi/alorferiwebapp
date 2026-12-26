@@ -4,8 +4,8 @@ import { useAuthStore } from './auth';
 import { useUserStore } from './user';
 import api from '@/api';
 import { apiBaseUrl } from '@/config/runtime';
-import { getReaderPage } from '@/readerSeo';
-const fresh = () => ({ term: '', page: 1, response: null, loaded: '', loading: false, error: false, scroll: 0, version: 0 });
+import { getReaderPage, invalidateReaderPage } from '@/readerSeo';
+const fresh = () => ({ term: '', page: 1, response: null, loaded: '', loading: false, error: false, scroll: 0, version: 0, nearby: false, coordinates: null, radius: 10, locationError: '' });
 export const useLibraryDirectoryStore = defineStore('library-directory', () => {
     const auth = useAuthStore(), user = useUserStore();
     const identity = computed(() => auth.access_token ? auth.access_token + ':' + (user.activeUser?.id || '') : 'guest');
@@ -17,7 +17,8 @@ export const useLibraryDirectoryStore = defineStore('library-directory', () => {
     async function load(scope, route, force = false) {
         const pane = panes[scope], term = pane.term.trim(), page = pane.page;
         if (scope === 'my' && (!auth.isLoggedIn || !user.activeUser?.id)) return;
-        const key = JSON.stringify([term, page]);
+        if (pane.nearby && !pane.coordinates) return;
+        const key = JSON.stringify([term, page, pane.nearby, pane.nearby ? pane.coordinates : null, pane.nearby ? pane.radius : null]);
         if (!force && pane.response && pane.loaded === key) return;
         invalidate(scope);
         const cancel = new AbortController(); calls.set(scope, cancel);
@@ -25,11 +26,17 @@ export const useLibraryDirectoryStore = defineStore('library-directory', () => {
         pane.loading = true; pane.error = false;
         try {
             let response;
-            if (scope === 'my') {
+            if (pane.nearby) {
+                const endpoint = scope === 'my' ? '/api/users/' + encodeURIComponent(user.activeUser.id) + '/libraries/nearby' : '/api/public/libraries/nearby';
+                response = (await api.post(apiBaseUrl + endpoint, {
+                    ...pane.coordinates, radius_km: pane.radius, term, page
+                }, { signal: cancel.signal, headers: { Authorization: scope === 'my' ? 'Bearer ' + auth.access_token : null } })).data;
+            } else if (scope === 'my') {
                 response = (await api.get(apiBaseUrl + '/api/users/' + encodeURIComponent(user.activeUser.id) + '/libraries', {
                     signal: cancel.signal, headers: { Authorization: 'Bearer ' + auth.access_token }, params: { term, page }
                 })).data;
             } else {
+                if (force) invalidateReaderPage();
                 const result = await getReaderPage({ fullPath: route.fullPath });
                 if (result.status !== 200 || !result.bootstrap?.directory) throw new Error('Directory unavailable');
                 response = result.bootstrap.directory;

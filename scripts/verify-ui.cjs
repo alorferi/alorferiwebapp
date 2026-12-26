@@ -351,6 +351,32 @@ async function main() {
                         authorization: header("authorization"),
                     });
                     if (request.method === "OPTIONS") return await replyApi(requestId, 204, null);
+                    if (scenario.librariesHub) {
+                        const url = new URL(request.url), state = scenario.librariesHub;
+                        const mine = pathname === '/api/users/' + user.id + '/libraries' || pathname === '/api/users/' + user.id + '/libraries/nearby';
+                        const nearby = request.method === 'POST' && (mine || pathname === '/api/public/libraries/nearby');
+                        const readerPage = pathname === '/api/public/reader-page';
+                        const target = readerPage ? new URL(url.searchParams.get('path') || '/', base) : url;
+                        if (mine || nearby || readerPage && target.pathname === '/libraries') {
+                            if (state.failNext && (!readerPage || (target.searchParams.get('tab') !== 'my' && target.searchParams.get('nearby') !== '1'))) {
+                                state.failNext = false;
+                                return await replyApi(requestId, 503, { message: 'Directory fixture offline' });
+                            }
+                            const term = nearby ? data.term || '' : target.searchParams.get('term') || '', page = Number(nearby ? data.page || 1 : target.searchParams.get('page') || 1);
+                            const protectedTab = readerPage && (target.searchParams.get('tab') === 'my' || target.searchParams.get('nearby') === '1');
+                            const rows = term === 'nomatch' || mine && state.emptyMy ? [] : (nearby ? [1, 2, 3, 4].slice(0, data.radius_km === 50 ? 4 : data.radius_km === 25 ? 3 : 2) : page === 1 ? Array.from({ length: 15 }, (_, index) => index + 1) : [3]).map(index => ({ type: 'Library', attributes: {
+                                ...fixtureLibrary, id: index === 1 ? fixtureLibrary.id : (mine ? 'my-' : 'all-') + index,
+                                name: (nearby ? (mine ? 'My nearby' : 'Nearby') : mine ? 'My' : 'Public') + ' Library ' + index, ...(nearby ? { distance_m: index * 900 } : {}), public_username: index === 1 ? 'cleanup-fixture-library' : null,
+                                image_url: base + '/src/assets/images/defaults/alorferi_logo_brand.png', public_contacts: { address: 'Dhaka' }
+                            } }));
+                            const directory = { data: rows, meta: { current_page: page, last_page: nearby ? 1 : rows.length ? 2 : 1, total: nearby ? rows.length : rows.length ? 16 : 0 } };
+                            if (mine || nearby) return await replyApi(requestId, 200, directory);
+                            return await replyApi(requestId, 200, {
+                                status: 200, metadata: { title: 'Libraries | Alor Feri', description: 'Libraries', canonical: protectedTab ? null : 'https://alorferi.com/libraries', robots: protectedTab ? 'noindex,follow' : 'index,follow', schema: [], image: '/favicon.ico' },
+                                bootstrap: protectedTab ? { kind: 'protected' } : { kind: 'directory', directory }
+                            });
+                        }
+                    }
                     if (scenario.bookSuggestions) {
                         const state = scenario.bookSuggestions;
                         const books = [
@@ -953,6 +979,147 @@ async function main() {
             "location.pathname === '/register' && document.querySelector('#reader-first-name') && document.querySelector('#app').classList.contains('reader-auth-active')",
             "separate signup page"
         );
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'libraries-gps') {
+        for (const language of ['en', 'bn']) {
+            await reset({ librariesHub: {} }, '', language);
+            await evaluate(app + '.$router.push("/libraries?tab=all")');
+            await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'public directory');
+            await evaluate("window.qaDirectoryGeoCalls=0;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(success,error){qaDirectoryGeoCalls++;window.qaLocationSuccess=success;window.qaLocationError=error;}}})");
+            assert.equal(await evaluate('qaDirectoryGeoCalls'), 0);
+            await evaluate("document.querySelector('[data-directory-location]').click();qaLocationSuccess({coords:{latitude:0,longitude:0}})");
+            await waitFor("document.querySelector('.library-distance') && document.querySelector('[data-directory-radius]')?.value==='10'", 'nearby directory');
+            for (const width of [1366, 390, 320]) await check(`Library GPS ${language} ${width}px`, async () => {
+                await resize(width, 900);
+                assert(await evaluate('document.documentElement.scrollWidth<=innerWidth+1'));
+                assert.equal(await evaluate("document.querySelectorAll('.libraries-grid article').length"), 2);
+                assert(await evaluate("document.querySelector('.library-distance').innerText.includes(" + JSON.stringify(language === 'bn' ? '৯০০' : '900') + ")"));
+                assert(!await evaluate('/latitude|longitude/.test(location.href)'));
+                await screenshot('libraries-gps-' + language + '-' + width, true);
+            });
+            await check(`Library GPS radius/search/retry/permission/stale callbacks ${language}`, async () => {
+                for (const radius of [25, 50]) {
+                    await evaluate("(()=>{const selector=document.querySelector('[data-directory-radius]');selector.value='"+radius+"';selector.dispatchEvent(new Event('change',{bubbles:true}));})()");
+                    await waitFor("document.querySelectorAll('.libraries-grid article').length==="+(radius===25?3:4), 'expanded nearby radius');
+                }
+                await setInputs({ 'library-hub-search': 'nomatch' });
+                await waitFor("document.querySelector('.libraries-hub .ui-empty-state')", 'nearby empty');
+                scenario.librariesHub.failNext = true;
+                await setInputs({ 'library-hub-search': 'nearby' });
+                await waitFor("document.querySelector('.libraries-hub [role=alert] button')", 'nearby API failure');
+                await evaluate("document.querySelector('.libraries-hub [role=alert] button').click()");
+                await waitFor("document.querySelectorAll('.libraries-grid article').length===4 && !document.querySelector('.libraries-hub [role=alert]')", 'nearby retry');
+                const geoRequests = requests.filter(r => r.path === '/api/public/libraries/nearby' && r.method === 'POST');
+                assert(geoRequests.length >= 5 && geoRequests.every(r => r.method === 'POST' && r.query === '' && !r.authorization));
+                assert.deepEqual(JSON.parse(JSON.stringify(geoRequests[0].data)), {latitude:0,longitude:0,radius_km:10,term:'',page:1});
+                await evaluate("document.querySelector('[data-directory-anywhere]').click()");
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'ordinary name search restored');
+                for (const code of [1,2,3]) {
+                    await evaluate("document.querySelector('[data-directory-location]').click();qaLocationError({code:"+code+"})");
+                    await waitFor("document.querySelector('[data-directory-location-error]')", 'inline location failure');
+                    assert(await evaluate("document.querySelector('.libraries-grid').innerText.includes('Public Library 1')"));
+                }
+                await evaluate("document.querySelector('[data-directory-location]').click();document.querySelector('[data-library-tab=my]').click()");
+                await waitFor("document.querySelector('[role=dialog] #reader-login-username')", 'guest My login');
+                const before = requests.filter(r=>r.path.endsWith('/libraries/nearby')).length;
+                await evaluate("qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
+                await delay(100);
+                assert.equal(requests.filter(r=>r.path.endsWith('/libraries/nearby')).length, before);
+            });
+            await check(`Library GPS scoped My search and state restore ${language}`, async () => {
+                await loginValues(); await submitLogin();
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My Library 1')", 'authenticated My');
+                await evaluate("document.querySelector('[data-directory-location]').click();qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My nearby Library 1')", 'My nearby results');
+                assert(requests.some(r=>r.path === '/api/users/'+user.id+'/libraries/nearby' && !!r.authorization && r.method==='POST' && r.query===''));
+                await evaluate("document.querySelector('[data-library-tab=all]').click()");
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'All retains ordinary search');
+                await evaluate("document.querySelector('[data-library-tab=my]').click()");
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My nearby Library 1')", 'My retains nearby');
+                assert.equal(await evaluate("document.querySelector('[data-directory-radius]').value"), '10');
+            });
+        }
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
+    }
+    if (process.env.ALORFERI_BROWSER_ONLY === 'libraries-hub') {
+        const clickScope = scope => evaluate(`document.querySelector('[data-library-tab=${scope}]').click()`);
+        for (const language of ['en', 'bn']) {
+            await reset({ librariesHub: {} }, '', language);
+            await evaluate(app + '.$router.push("/libraries")');
+            await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'visitor public directory');
+            for (const width of [1366, 390, 320]) await check(`Libraries hub ${language} ${width}px`, async () => {
+                await resize(width, 900);
+                assert.equal(await evaluate("document.querySelector('[data-library-tab=all]').getAttribute('aria-selected')"), 'true');
+                assert.deepEqual(await evaluate("[...document.querySelectorAll('.libraries-tabs button')].map(b=>b.innerText)"), language === 'bn' ? ['আমার পাঠাগার', 'সব পাঠাগার'] : ['My Libraries', 'All Libraries']);
+                assert(await evaluate('document.documentElement.scrollWidth <= innerWidth + 1'));
+                assert(await evaluate("[...document.querySelectorAll('.libraries-tabs button')].every(b=>b.getBoundingClientRect().height>=44)"));
+                await screenshot('libraries-hub-' + language + '-' + width, true);
+            });
+            await check(`Libraries hub guest login and signed-in defaults ${language}`, async () => {
+                await clickScope('my');
+                await waitFor("document.querySelector('[role=dialog] #reader-login-username')", 'My sign-in dialog');
+                assert.equal(await evaluate('new URLSearchParams(location.search).get("tab")'), 'my');
+                assert(!requests.slice(requestStart).some(r => /api\/users\/[^/]+\/libraries/.test(r.path)), 'guest never requests private libraries');
+                await loginValues(); await submitLogin();
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My Library 1')", 'login returns My');
+                await evaluate(app + '.$router.push("/")');
+                await evaluate(app + '.$router.push("/libraries")');
+                await waitFor("document.querySelector('[data-library-tab=my]')?.getAttribute('aria-selected')==='true'", 'signed-in My default');
+                await waitFor("document.querySelector('meta[name=robots]')?.content==='noindex,follow'", 'My private metadata');
+            });
+            await check(`Libraries hub independent search/paging/back/retry ${language}`, async () => {
+                await setInputs({ 'library-hub-search': 'mine' });
+                await waitFor("new URLSearchParams(location.search).get('term')==='mine' && document.querySelector('.libraries-grid')?.innerText.includes('My Library 1')", 'My search');
+                await evaluate("document.querySelector('.social-pagination a:last-child').click()");
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My Library 3')", 'My page two');
+                await clickScope('all');
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'All default');
+                assert.equal(await evaluate("document.querySelector('#library-hub-search').value"), '');
+                await setInputs({ 'library-hub-search': 'public' });
+                await waitFor("new URLSearchParams(location.search).get('term')==='public'", 'All search');
+                await clickScope('my');
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('My Library 3')", 'restore My page');
+                assert.equal(await evaluate("document.querySelector('#library-hub-search').value"), 'mine');
+                assert.equal(await evaluate("new URLSearchParams(location.search).get('page')"), '2');
+                await clickScope('all');
+                await waitFor("document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'return All');
+                assert.equal(await evaluate("document.querySelector('#library-hub-search').value"), 'public');
+                await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))');
+                await evaluate('window.scrollTo(0, 240)');
+                await waitFor('window.scrollY === 240', 'directory scroll');
+                await evaluate("document.querySelector('.libraries-grid h2 a').click()");
+                await waitFor("document.querySelector('.profile-header')", 'open library');
+                await evaluate(app + '.$router.back()');
+                await waitFor("document.querySelector('#library-hub-search')?.value==='public'", 'back restores query');
+                await waitFor('window.scrollY === 240', 'back restores scroll');
+                await setInputs({ 'library-hub-search': 'nomatch' });
+                await waitFor("document.querySelector('.libraries-hub .ui-empty-state')", 'filtered empty');
+                scenario.librariesHub.failNext = true;
+                await setInputs({ 'library-hub-search': 'retry' });
+                await waitFor("document.querySelector('.libraries-hub [role=alert]')", 'directory error');
+                await evaluate("document.querySelector('.libraries-hub [role=alert] button').click()");
+                await waitFor("!document.querySelector('.libraries-hub [role=alert]') && document.querySelector('.libraries-grid')?.innerText.includes('Public Library 1')", 'directory retry');
+                await evaluate(app + '.$router.push("/libraries/my-libraries?term=legacy#saved")');
+                await waitFor("location.pathname==='/libraries' && document.querySelector('#library-hub-search')?.value==='legacy'", 'legacy redirect');
+                assert.equal(await evaluate('location.hash'), '#saved');
+                assert.equal(await evaluate("new URLSearchParams(location.search).get('tab')"), 'my');
+            });
+            await check(`Libraries hub empty membership actions ${language}`, async () => {
+                scenario.librariesHub.emptyMy = true;
+                await evaluate(app + '.$stores.libraryDirectory.reset()');
+                await evaluate(app + '.$router.push("/libraries?tab=my")');
+                await waitFor("document.querySelector('.libraries-hub .ui-empty-state a[href=\"/libraries/create\"]')", 'empty My create action');
+                await evaluate("document.querySelector('.libraries-hub .ui-empty-state button').click()");
+                await waitFor("document.querySelector('[data-library-tab=all]')?.getAttribute('aria-selected')==='true'", 'empty My browse All');
+            });
+        }
+        assert.deepEqual(errors, [], 'Uncaught browser exceptions');
+        assert.deepEqual(warnings, [], 'Unexpected browser warnings');
+        fs.writeFileSync(output, JSON.stringify({ base, mockedBackend: true, results, errors, warnings }, null, 2));
+        return;
     }
     if (process.env.ALORFERI_BROWSER_ONLY === 'book-suggestions') {
         for (const language of ['en', 'bn']) {
