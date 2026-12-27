@@ -1357,8 +1357,9 @@ async function main() {
                 assert.equal(await evaluate("document.querySelector('[data-preferred-library] [data-this-library]').innerText"), language === 'bn' ? '(এই পাঠাগার)' : '(This library)');
                 assert(!await evaluate("document.querySelector('[data-preferred-library] h3')"));
                 await waitFor("document.querySelector('[data-preferred-library] [data-library-icon]')", 'failed logo has a visible library icon');
-                await evaluate("document.querySelector('[data-use-location]').click();qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
+                await evaluate("document.querySelector('[data-use-location] input').click();qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");
                 await waitFor("document.querySelector('[data-radius]')?.value === '10' && !document.querySelector('[data-library-picker] [role=status]')", 'nearby results');
+                assert(await evaluate("document.querySelector('[data-use-location] input').checked"));
                 assert.equal(scenario.locationSearchCalls.at(-1).query, '');
                 assert.equal(scenario.locationSearchCalls.at(-1).input.radius_km, 10);
                 for (const width of [1366, 390, 320]) {
@@ -1381,14 +1382,15 @@ async function main() {
                 await waitFor("!document.querySelector('[data-library-picker] li:not([data-preferred-library])') && !document.querySelector('[data-library-picker] [role=status]')", 'empty nearby search');
                 assert(await evaluate("!!document.querySelector('[data-preferred-library] button')"));
                 scenario.locationSearchFail = 1;
-                await evaluate("document.querySelector('[data-all-libraries]').click()");
+                await evaluate("document.querySelector('[data-use-location] input').click()");
                 await waitFor("document.querySelector('[data-search-error] button')", 'search failure');
+                assert(!await evaluate("document.querySelector('[data-use-location] input').checked"));
                 await evaluate("document.querySelector('[data-search-error] button').click()");
                 await waitFor("!document.querySelector('[data-search-error]') && !document.querySelector('[data-library-picker] [role=status]')", 'search retry');
-                await evaluate("document.querySelector('[data-use-location]').click();qaLocationError({code:1})");
+                await evaluate("document.querySelector('[data-use-location] input').click();qaLocationError({code:1})");
                 await waitFor("document.querySelector('[data-location-error]')", 'denied location remains usable');
                 assert.equal(await evaluate("document.querySelector('[role=dialog] textarea').value"), 'Keep location search draft');
-                await evaluate("document.querySelector('[data-use-location]').click()");
+                await evaluate("document.querySelector('[data-use-location] input').click()");
                 await closeModal();
                 const requestsBefore = scenario.locationSearchCalls.length;
                 await evaluate("qaLocationSuccess({coords:{latitude:23.7,longitude:90.4}})");

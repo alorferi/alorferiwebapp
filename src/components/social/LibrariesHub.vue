@@ -20,10 +20,8 @@
                         <button type="submit" class="ui-button ui-button-light">{{ copy.search }}</button></div>
                 </form>
                 <div class="library-nearby-controls">
-                    <button type="button" class="ui-button ui-button-outline-primary" :disabled="locating" data-directory-location @click="useLocation">
-                        <i class="fas fa-location-crosshairs" aria-hidden="true" />{{ locating ? copy.locating : copy.nearby }}
-                    </button>
-                    <button v-if="pane.nearby || locating || pane.locationError" type="button" class="ui-button ui-button-link" data-directory-anywhere @click="withoutLocation">{{ copy.anywhere }}</button>
+                    <LocationToggle data-directory-location :checked="!!pane.coordinates || locating"
+                        :label="locating ? copy.locating : copy.nearby" @change="toggleLocation" />
                     <label v-if="pane.nearby && pane.coordinates">{{ copy.radius }}
                         <select :value="pane.radius" class="ui-field" data-directory-radius @change="changeRadius(Number($event.target.value))">
                             <option v-for="radius in [10, 25, 50]" :key="radius" :value="radius">{{ $n(radius) }} {{ copy.km }}</option>
@@ -61,11 +59,12 @@
 </template>
 <script>
 import Loading from '@/components/Loading.vue';
+import LocationToggle from './LocationToggle.vue';
 import LibraryLogo from '@/views/library/LibraryLogo.vue';
 import { profilePath } from '@/profileLinks';
 import { librariesText } from './librariesText';
 export default {
-    components: { Loading, LibraryLogo }, emits: ['authenticate'],
+    components: { Loading, LocationToggle, LibraryLogo }, emits: ['authenticate'],
     data: () => ({ composing: false, shownTab: 'all', syncVersion: 0, restoringScroll: true, locating: false, locationVersion: 0 }),
     computed: {
         directory() { return this.$stores.libraryDirectory; },
@@ -93,6 +92,7 @@ export default {
         profilePath,
         distance(metres) { return new Intl.NumberFormat(this.$i18n.locale, { maximumFractionDigits: metres < 1000 ? 0 : 1 }).format(metres < 1000 ? metres : metres / 1000) + ' ' + (metres < 1000 ? this.copy.metres : this.copy.km); },
         stopLocation() { this.locationVersion++; this.locating = false; },
+        toggleLocation(checked) { if (checked) this.useLocation(); else this.withoutLocation(); },
         async useLocation() {
             if (this.locating) return;
             const scope = this.active, pane = this.pane, session = this.directory.identity;

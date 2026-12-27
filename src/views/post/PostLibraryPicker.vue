@@ -9,19 +9,15 @@
                 {{ copy.search }}
                 <input v-model="term" type="search" class="ui-field" maxlength="100" :disabled="disabled" @input="search" />
             </label>
-            <div class="mb-2 flex flex-wrap gap-2">
-                <button type="button" class="ui-button ui-button-outline-primary" :disabled="disabled || locating" data-use-location @click="useLocation">
-                    <i class="fas fa-location-crosshairs" aria-hidden="true" />{{ locating ? copy.locating : copy.nearby }}
-                </button>
-                <button v-if="coordinates || locating || locationError" type="button" class="ui-button ui-button-link" :disabled="disabled" data-all-libraries @click="allLibraries">{{ copy.all }}</button>
-            </div>
+            <LocationToggle data-use-location :checked="!!coordinates || locating" :disabled="disabled"
+                :label="locating ? copy.locating : copy.nearby" @change="toggleLocation" />
             <label v-if="coordinates" class="mb-2 block">{{ copy.radius }}
                 <select v-model.number="radius" class="ui-field" :disabled="disabled" data-radius @change="reload">
                     <option v-for="value in [10, 25, 50]" :key="value" :value="value">{{ distanceLabel(value) }}</option>
                 </select>
             </label>
             <p v-if="locationError" class="mb-2 text-muted" role="alert" data-location-error>{{ locationError }}</p>
-            <button type="button" class="ui-button ui-button-link" :disabled="disabled" data-remove-location @click="choose(null)">{{ copy.remove }}</button>
+            <button v-if="modelValue" type="button" class="ui-button ui-button-link" :disabled="disabled" data-remove-location @click="choose(null)">{{ copy.remove }}</button>
             <ul class="max-h-52 space-y-2 overflow-y-auto" :aria-label="copy.search" data-location-results>
                 <li v-if="preferred" data-preferred-library>
                     <PostLibraryLocationOption :library="preferred" this-library :selected="modelValue?.id === preferred.id" :disabled="disabled" @select="choose" />
@@ -39,13 +35,14 @@
 </template>
 <script>
 import api from '@/api';
+import LocationToggle from '@/components/social/LocationToggle.vue';
 import PostLibraryLocationOption from './PostLibraryLocationOption.vue';
 const translations = {
-    bn: { noOthers: 'আর কোনো পাঠাগারের মিল পাওয়া যায়নি।', place: 'স্থান', add: 'স্থান যোগ করুন', remove: 'স্থান সরান', search: 'লাইব্রেরি খুঁজুন', loading: 'লোড হচ্ছে…', error: 'লাইব্রেরি লোড করা যায়নি।', retry: 'আবার চেষ্টা করুন', empty: 'কোনো লাইব্রেরি পাওয়া যায়নি।', more: 'আরও দেখুন', nearby: 'বর্তমান অবস্থান ব্যবহার করুন', locating: 'অবস্থান খোঁজা হচ্ছে…', all: 'সব পাঠাগার খুঁজুন', radius: 'খোঁজার দূরত্ব', emptyNearby: 'এই দূরত্বে কোনো পাঠাগার পাওয়া যায়নি। দূরত্ব বাড়ান অথবা সব পাঠাগার খুঁজুন।', denied: 'অবস্থানের অনুমতি দেওয়া হয়নি। নাম দিয়ে খুঁজতে পারেন অথবা অনুমতি দিয়ে আবার চেষ্টা করুন।', unavailable: 'বর্তমান অবস্থান পাওয়া যায়নি। ডিভাইসের location চালু করে আবার চেষ্টা করুন, অথবা নাম দিয়ে খুঁজুন।', timeout: 'অবস্থান পেতে সময় শেষ হয়েছে। আবার চেষ্টা করুন অথবা নাম দিয়ে খুঁজুন।', unsupported: 'এই browser-এ অবস্থান পাওয়া যাচ্ছে না। নাম দিয়ে খুঁজুন।' },
-    en: { noOthers: 'No other matching libraries found.', place: 'Place', add: 'Add place', remove: 'Remove place', search: 'Find a library', loading: 'Loading…', error: 'Unable to load libraries.', retry: 'Retry', empty: 'No libraries found.', more: 'Load more', nearby: 'Use current location', locating: 'Finding your location…', all: 'Search all libraries', radius: 'Search radius', emptyNearby: 'No libraries within this radius. Increase the radius or search all libraries.', denied: 'Location permission was denied. Search by name, or allow location and try again.', unavailable: 'Current location is unavailable. Enable device location and retry, or search by name.', timeout: 'Finding your location timed out. Try again or search by name.', unsupported: 'Location is unavailable in this browser. Search by name.' }
+    bn: { noOthers: 'আর কোনো পাঠাগারের মিল পাওয়া যায়নি।', place: 'স্থান', add: 'স্থান যোগ করুন', remove: 'স্থান সরান', search: 'লাইব্রেরি খুঁজুন', loading: 'লোড হচ্ছে…', error: 'লাইব্রেরি লোড করা যায়নি।', retry: 'আবার চেষ্টা করুন', empty: 'কোনো লাইব্রেরি পাওয়া যায়নি।', more: 'আরও দেখুন', nearby: 'বর্তমান অবস্থান ব্যবহার করুন', locating: 'অবস্থান খোঁজা হচ্ছে…', radius: 'খোঁজার দূরত্ব', emptyNearby: 'এই দূরত্বে কোনো পাঠাগার পাওয়া যায়নি। দূরত্ব বাড়ান অথবা অবস্থান নির্বাচন বন্ধ করুন।', denied: 'অবস্থানের অনুমতি দেওয়া হয়নি। নাম দিয়ে খুঁজতে পারেন অথবা অনুমতি দিয়ে আবার চেষ্টা করুন।', unavailable: 'বর্তমান অবস্থান পাওয়া যায়নি। ডিভাইসের location চালু করে আবার চেষ্টা করুন, অথবা নাম দিয়ে খুঁজুন।', timeout: 'অবস্থান পেতে সময় শেষ হয়েছে। আবার চেষ্টা করুন অথবা নাম দিয়ে খুঁজুন।', unsupported: 'এই browser-এ অবস্থান পাওয়া যাচ্ছে না। নাম দিয়ে খুঁজুন।' },
+    en: { noOthers: 'No other matching libraries found.', place: 'Place', add: 'Add place', remove: 'Remove place', search: 'Find a library', loading: 'Loading…', error: 'Unable to load libraries.', retry: 'Retry', empty: 'No libraries found.', more: 'Load more', nearby: 'Use current location', locating: 'Finding your location…', radius: 'Search radius', emptyNearby: 'No libraries within this radius. Increase the radius or uncheck Use current location.', denied: 'Location permission was denied. Search by name, or allow location and try again.', unavailable: 'Current location is unavailable. Enable device location and retry, or search by name.', timeout: 'Finding your location timed out. Try again or search by name.', unsupported: 'Location is unavailable in this browser. Search by name.' }
 };
 export default {
-    components: { PostLibraryLocationOption },
+    components: { LocationToggle, PostLibraryLocationOption },
     props: { modelValue: Object, preferredLibraryId: { type: String, default: null }, disabled: Boolean },
     emits: ['update:modelValue'],
     data: () => ({ open: false, term: '', preferred: null, items: [], page: 1, more: false, loading: true, failed: false, generation: 0, locationGeneration: 0, locating: false, locationError: '', coordinates: null, radius: 10 }),
@@ -69,6 +66,7 @@ export default {
             this.items = []; this.more = false; this.loading = true;
             this.timer = setTimeout(() => this.load(1), 300);
         },
+        toggleLocation(checked) { if (checked) this.useLocation(); else this.allLibraries(); },
         allLibraries() { this.locationGeneration++; this.locating = false; this.coordinates = null; this.locationError = ''; this.radius = 10; this.reload(); },
         useLocation() {
             if (this.disabled || this.locating) return;

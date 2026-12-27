@@ -178,8 +178,9 @@ describe('Libraries hub GPS', () => {
         vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
         const { wrapper, router } = await hub('/libraries?tab=all');
         expect(getCurrentPosition).not.toHaveBeenCalled();
-        await wrapper.get('[data-directory-location]').trigger('click'); await flushPromises();
+        await wrapper.get('[data-directory-location] input').setValue(true); await flushPromises();
         expect(getCurrentPosition).toHaveBeenCalledOnce();
+        expect(wrapper.get('[data-directory-location] input').element.checked).toBe(true);
         expect(api.post).toHaveBeenCalledOnce();
         const [url, body, options] = api.post.mock.calls[0];
         expect(url).toContain('/api/public/libraries/nearby');
@@ -191,15 +192,17 @@ describe('Libraries hub GPS', () => {
         await wrapper.get('[data-directory-radius]').setValue('25'); await flushPromises();
         expect(api.post.mock.lastCall[1].radius_km).toBe(25);
         expect(api.post.mock.lastCall[1].page).toBe(1);
-        await wrapper.get('[data-directory-anywhere]').trigger('click'); await flushPromises();
+        await wrapper.get('[data-directory-location] input').setValue(false); await flushPromises();
         expect(store.panes.all.coordinates).toBeNull();
+        expect(wrapper.get('[data-directory-location] input').element.checked).toBe(false);
+        expect(wrapper.find('[data-directory-anywhere]').exists()).toBe(false);
         expect(wrapper.text()).toContain('Library public');
         expect(router.currentRoute.value.query).toEqual({ tab: 'all' });
     });
     it('uses the self-only GPS endpoint for My and keeps each tab location independent', async () => {
         signIn(); vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: success => success(location(23.7, 90.4)) } });
         const { wrapper, router } = await hub('/libraries?tab=my');
-        await wrapper.get('[data-directory-location]').trigger('click'); await flushPromises();
+        await wrapper.get('[data-directory-location] input').setValue(true); await flushPromises();
         expect(api.post.mock.lastCall[0]).toContain('/api/users/reader/libraries/nearby');
         expect(api.post.mock.lastCall[2].headers.Authorization).toBe('Bearer test-only');
         await wrapper.get('[data-library-tab=all]').trigger('click'); await flushPromises();
@@ -213,7 +216,7 @@ describe('Libraries hub GPS', () => {
     it.each([[1, 'permission was denied'], [2, 'unavailable'], [3, 'timed out']])('keeps name search working after location failure %s', async (code, message) => {
         vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (_, fail) => fail({ code }) } });
         const { wrapper } = await hub('/libraries?tab=all');
-        await wrapper.get('[data-directory-location]').trigger('click'); await flushPromises();
+        await wrapper.get('[data-directory-location] input').setValue(true); await flushPromises();
         expect(wrapper.get('[data-directory-location-error]').text()).toContain(message);
         expect(wrapper.text()).toContain('Library public');
         expect(api.post).not.toHaveBeenCalled();
@@ -222,12 +225,12 @@ describe('Libraries hub GPS', () => {
         signIn(); let success;
         vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: callback => { success = callback; } } });
         const { wrapper } = await hub('/libraries?tab=my');
-        await wrapper.get('[data-directory-location]').trigger('click');
+        await wrapper.get('[data-directory-location] input').setValue(true);
         await wrapper.get('[data-library-tab=all]').trigger('click'); await flushPromises();
         success(location()); await flushPromises();
         expect(api.post).not.toHaveBeenCalled();
         expect(store.panes.my.coordinates).toBeNull();
-        await wrapper.get('[data-directory-location]').trigger('click'); wrapper.unmount();
+        await wrapper.get('[data-directory-location] input').setValue(true); wrapper.unmount();
         success(location()); await flushPromises();
         expect(store.panes.all.coordinates).toBeNull();
     });

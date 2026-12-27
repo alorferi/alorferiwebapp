@@ -50,8 +50,9 @@ describe('library picker', () => {
         const wrapper = picker(page([{ ...library, distance_m: 1200 }]), library);
         await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
         expect(getCurrentPosition).not.toHaveBeenCalled();
-        await wrapper.get('[data-use-location]').trigger('click');
+        await wrapper.get('[data-use-location] input').setValue(true);
         success({ coords: { latitude: 0, longitude: 0 } }); await flushPromises();
+        expect(wrapper.get('[data-use-location] input').element.checked).toBe(true);
         expect(api.post.mock.lastCall[1]).toEqual({ term: '', page: 1, latitude: 0, longitude: 0, radius_km: 10 });
         expect(wrapper.get('li').text()).toContain('১.২ কিমি');
         await wrapper.get('[data-radius]').setValue('25'); await flushPromises();
@@ -60,29 +61,32 @@ describe('library picker', () => {
         expect(api.post.mock.lastCall[1].radius_km).toBe(50);
         await wrapper.get('input').setValue('পাঠ'); await vi.advanceTimersByTimeAsync(300); await flushPromises();
         expect(api.post.mock.lastCall[1]).toMatchObject({ term: 'পাঠ', radius_km: 50, latitude: 0 });
-        await wrapper.get('[data-all-libraries]').trigger('click'); await flushPromises();
+        await wrapper.get('[data-use-location] input').setValue(false); await flushPromises();
         expect(api.post.mock.lastCall[1]).toEqual({ term: 'পাঠ', page: 1 });
+        expect(wrapper.get('[data-use-location] input').element.checked).toBe(false);
+        expect(wrapper.find('[data-all-libraries]').exists()).toBe(false);
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
     });
     it.each([1, 2, 3])('keeps the selected place and ordinary search usable after location failure %s', async code => {
         vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (_, fail) => fail({ code }) } });
         const wrapper = picker(page([library]), library);
         await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
-        await wrapper.get('[data-use-location]').trigger('click');
+        await wrapper.get('[data-use-location] input').setValue(true);
         expect(wrapper.get('[data-location-error]').text()).toBeTruthy();
         expect(wrapper.find('input').exists()).toBe(true);
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-        expect(wrapper.get('[data-use-location]').element.disabled).toBe(false);
+        expect(wrapper.get('[data-use-location] input').element.disabled).toBe(false);
+        expect(wrapper.get('[data-use-location] input').element.checked).toBe(false);
     });
     it('handles unsupported geolocation and ignores late location callbacks after closing', async () => {
         vi.stubGlobal('navigator', {});
         const wrapper = picker(page([library]));
         await flushPromises(); await wrapper.get('button').trigger('click'); await flushPromises();
-        await wrapper.get('[data-use-location]').trigger('click');
+        await wrapper.get('[data-use-location] input').setValue(true);
         expect(wrapper.get('[data-location-error]').text()).toContain('browser');
         let success;
         navigator.geolocation = { getCurrentPosition: callback => { success = callback; } };
-        await wrapper.get('[data-use-location]').trigger('click');
+        await wrapper.get('[data-use-location] input').setValue(true);
         await wrapper.get('button').trigger('click'); await flushPromises();
         const count = api.post.mock.calls.length;
         success({ coords: { latitude: 23, longitude: 90 } }); await flushPromises();
